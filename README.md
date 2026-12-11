@@ -1,10 +1,11 @@
 # ASP Pullteq P-A1
 
 A passive program equalizer with a tube make-up stage, as a free audio plugin (VST3 and CLAP).
+**Inspired by the Pultec EQP-1A.**
 
 - **ASP** stands for **Analog Simulation Project**: a series of plugins by ClouDSP that model
   classic analog studio equipment from the circuit up, part by part.
-- **Pullteq P-A1** is our model of the famous American passive tube program equalizer from the
+- **Pullteq P-A1** is our model of that famous American passive tube program equalizer from the
   1950s. Engineers still reach for that design to add weight to the low end and air to the top
   without harshness, and it is known for the "low-end trick": boosting and cutting the same low
   frequency at once.
@@ -142,4 +143,6 @@ GNU Affero General Public License version 3 (AGPL-3.0), see [LICENSE](LICENSE). 
 and its licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ASP Pullteq P-A1 is an independent software model. ClouDSP has no connection to any maker of the
-hardware that inspired it. VST is a registered trademark of Steinberg Media Technologies GmbH.
+hardware that inspired it.
+Pultec and EQP-1A are trademarks of their owner, named here only to say which hardware inspired this plugin.
+VST is a registered trademark of Steinberg Media Technologies GmbH.
