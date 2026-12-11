@@ -1,7 +1,17 @@
 # ASP Pullteq P-A1
 
-A passive program equalizer with a tube make-up stage, as an audio plugin. Part of the ASP plugin
-series by ClouDSP: software models of classic analog studio equipment, worked out from the circuit.
+A passive program equalizer with a tube make-up stage, as a free audio plugin (VST3 and CLAP).
+
+- **ASP** stands for **Analog Simulation Project**: a series of plugins by ClouDSP that model
+  classic analog studio equipment from the circuit up, part by part.
+- **Pullteq P-A1** is our model of the famous American passive tube program equalizer from the
+  1950s. Engineers still reach for that design to add weight to the low end and air to the top
+  without harshness, and it is known for the "low-end trick": boosting and cutting the same low
+  frequency at once.
+- The name is our own. The plugin is an independent model and is not made or endorsed by any
+  hardware maker.
+
+## What it does
 
 - A low shelf that can boost and cut at the same frequency at the same time.
 - A high boost with adjustable bandwidth, and a separate high cut.
