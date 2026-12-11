@@ -119,6 +119,8 @@ PullteqEditor::makeBarConfig() {
   };
   config.theme = analog::topbar::Theme::forBackplate(backplateColour);
   config.manualFileName = "ASP Pullteq P-A1 Manual.pdf";
+  config.onlineManualUrl = "https://github.com/cloudsp-audio/asp-pullteq-pa1/blob/main/plugins/"
+                           "devices/pullteq-pa1/manual/manual.md";
   config.repositoryUrl = "https://github.com/cloudsp-audio/asp-pullteq-pa1";
   config.trimLinkKey = trimLinkKey;
   config.trimLinkDefault = defaultTrimLink;
