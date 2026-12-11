@@ -50,7 +50,7 @@ Open "Developer PowerShell for VS" (or any terminal where `cmake` and `git` work
 git clone --recursive https://github.com/cloudsp-audio/asp-pullteq-pa1.git
 cd asp-pullteq-pa1
 cmake -B build
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel 4
 ```
 
 ### macOS
@@ -59,7 +59,7 @@ cmake --build build --config Release --parallel
 git clone --recursive https://github.com/cloudsp-audio/asp-pullteq-pa1.git
 cd asp-pullteq-pa1
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel 4
 ```
 
 ### Linux
@@ -80,7 +80,7 @@ Then:
 git clone --recursive https://github.com/cloudsp-audio/asp-pullteq-pa1.git
 cd asp-pullteq-pa1
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel 4
 ```
 
 ### Where the plugins end up
