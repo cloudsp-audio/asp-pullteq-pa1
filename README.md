@@ -25,6 +25,19 @@ Ready-made plugins will be on the
 the plugins automatically: open the **Actions** tab, pick a run, and download the files under
 **Artifacts**.
 
+### macOS: first start
+
+The Mac builds are signed, but not yet with a paid Apple developer certificate, so macOS marks a
+downloaded copy as "from an unidentified developer". After copying the plugin into your plugin
+folder, clear that mark once in Terminal:
+
+```
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"ASP Pullteq P-A1.vst3"
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/"ASP Pullteq P-A1.clap"
+```
+
+A plugin you build yourself on your own Mac does not need this.
+
 ## Build from source
 
 You need:
