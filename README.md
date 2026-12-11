@@ -20,6 +20,50 @@ A passive program equalizer with a tube make-up stage, as a free audio plugin (V
 - Input and output trims, dry/wet mix, A/B compare and factory presets.
 - Optional oversampling (1x, 2x or 4x), with separate settings for playback and rendering.
 
+## Measured next to other plugins
+
+We measured ASP Pullteq P-A1 and three other plugins modelled on the same hardware, all at
+identical settings, and plotted the results. We make no claim about which is best: look at the
+curves and decide for yourself.
+
+Each graph lists the exact control settings under its title, so you can set the same on your own
+copy and check.
+
+**1. Simple: high boost at 10 kHz**
+
+![Four plugins, simple high boost at 10 kHz](plugins/devices/pullteq-pa1/manual/images/comparison-1-simple-high-boost.png)
+
+**2. Simple: low boost and cut together at 60 Hz**
+
+![Four plugins, low boost and cut together at 60 Hz](plugins/devices/pullteq-pa1/manual/images/comparison-2-simple-low-boost-and-cut.png)
+
+**3. Strong: big low boost, maximum high cut**
+
+![Four plugins, big low boost and maximum high cut](plugins/devices/pullteq-pa1/manual/images/comparison-3-strong-low-boost-high-cut.png)
+
+**4. Strong: big low boost and big high boost**
+
+![Four plugins, big low boost and big high boost](plugins/devices/pullteq-pa1/manual/images/comparison-4-strong-low-and-high-boost.png)
+
+**5. Distortion against input level, EQ flat**
+
+![Distortion of four plugins against input level](plugins/devices/pullteq-pa1/manual/images/comparison-5-distortion.png)
+
+How to read these honestly:
+
+- These are measurements of plugins only. No real hardware was measured, so the graphs show how
+  the plugins differ from each other, not which one is closest to the hardware.
+- While developing ASP we used the UADx plugin as our reference, so the closeness of those two
+  curves is by design.
+- The Analog Obsession plugin has no high-boost bandwidth control, so it cannot be set exactly
+  the same, and plugins calibrate input level differently, which shifts the distortion curves.
+- Method: 48 kHz, the same control settings on every plugin, frequency response from a quiet
+  impulse (-40 dBFS), distortion from a 100 Hz sine.
+- Dials run from 0 to 10; bandwidth runs from 0 (sharp) to 10 (broad). ASP is shown at 1x and at
+  2x linear-phase oversampling.
+
+Product names in the graphs belong to their owners and are used only to say what was measured.
+
 Version: 0.1.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manual.md).
 
 ## Formats and platforms
