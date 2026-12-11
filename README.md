@@ -1,5 +1,7 @@
 # ASP Pullteq P-A1
 
+![ASP Pullteq P-A1 plugin window](plugins/devices/pullteq-pa1/manual/images/plugin.png)
+
 A passive program equalizer with a tube make-up stage, as a free audio plugin (VST3 and CLAP).
 **Inspired by the Pultec EQP-1A.**
 
