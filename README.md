@@ -142,7 +142,17 @@ Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING
 GNU Affero General Public License version 3 (AGPL-3.0), see [LICENSE](LICENSE). Third-party code
 and its licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-ASP Pullteq P-A1 is an independent software model. ClouDSP has no connection to any maker of the
-hardware that inspired it.
+## Independence and trademarks
+
+ASP Pullteq P-A1 is an independent work by ClouDSP. "Inspired by" means only this: we studied
+publicly available information about how the original hardware works and wrote our own model
+from that research.
+
+- It is not made, licensed, sponsored or endorsed by the maker of the original hardware or by any
+  other company, and ClouDSP has no connection to them.
+- It contains no code, artwork or other material from any hardware or plugin maker. The code, the
+  graphics and the name are our own.
+- It does not claim to be the original hardware or an official version of it.
+
 Pultec and EQP-1A are trademarks of their owner, named here only to say which hardware inspired this plugin.
 VST is a registered trademark of Steinberg Media Technologies GmbH.
