@@ -1,0 +1,15 @@
+{
+  "id": "pullteq-pa1",
+  "name": "ASP Pullteq P-A1",
+  "author": "ClouDSP",
+  "description": "Passive program equalizer with a tube make-up stage: broad low-end boost and cut, airy high boost with adjustable bandwidth, high cut and gentle tube warmth.",
+  "type": "effect",
+  "tags": ["Equalizer", "Tube", "Passive", "Program EQ"],
+  "license": "agpl-3.0",
+  "url": "https://github.com/cloudsp-audio/asp-pullteq-pa1",
+  "version": "0.1.0",
+  "formats": ["vst3", "clap"],
+  "systems": ["win", "mac", "linux"],
+  "architectures": ["x64", "arm64"],
+  "manual": "plugins/devices/pullteq-pa1/manual/manual.md"
+}

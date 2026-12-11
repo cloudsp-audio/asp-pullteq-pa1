@@ -1,0 +1,122 @@
+# ASP Pullteq P-A1
+
+A passive program equalizer with a tube make-up stage, as an audio plugin. Part of the ASP plugin
+series by ClouDSP: software models of classic analog studio equipment, worked out from the circuit.
+
+- A low shelf that can boost and cut at the same frequency at the same time.
+- A high boost with adjustable bandwidth, and a separate high cut.
+- A tube stage that adds gentle warmth when you push it.
+- Input and output trims, dry/wet mix, A/B compare and factory presets.
+- Optional oversampling (1x, 2x or 4x), with separate settings for playback and rendering.
+
+Version: 0.1.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manual.md).
+
+## Formats and platforms
+
+| | Windows 10/11 (x64) | macOS 12+ | Linux (x64) |
+|---|---|---|---|
+| VST3 | yes | yes | yes |
+| CLAP | yes | yes | yes |
+
+## Download
+
+Ready-made plugins will be on the
+[Releases](https://github.com/cloudsp-audio/asp-pullteq-pa1/releases) page. Every push also builds
+the plugins automatically: open the **Actions** tab, pick a run, and download the files under
+**Artifacts**.
+
+## Build from source
+
+You need:
+
+- CMake 3.25 or newer and Git.
+- A C++20 compiler: Visual Studio 2022 or newer (Windows), Xcode 14 or newer (macOS), GCC 11+ or
+  Clang 14+ (Linux).
+- Python 3 (optional, for `scripts/build.py`).
+
+JUCE is downloaded automatically (version 9.0.5). If you already have JUCE, set the `JUCE_DIR`
+environment variable to its folder to skip the download.
+
+The shared code lives in a second repository,
+[asp-framework](https://github.com/cloudsp-audio/asp-framework), included here as a git submodule
+in `framework/`. Clone with `--recursive` so it comes along. If you cloned without it, run
+`git submodule update --init --recursive`.
+
+### Windows
+
+Open "Developer PowerShell for VS" (or any terminal where `cmake` and `git` work), then:
+
+```
+git clone --recursive https://github.com/cloudsp-audio/asp-pullteq-pa1.git
+cd asp-pullteq-pa1
+cmake -B build
+cmake --build build --config Release --parallel
+```
+
+### macOS
+
+```
+git clone --recursive https://github.com/cloudsp-audio/asp-pullteq-pa1.git
+cd asp-pullteq-pa1
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+```
+
+### Linux
+
+Install the packages JUCE needs first (Ubuntu/Debian):
+
+```
+sudo apt-get update
+sudo apt-get install -y build-essential cmake git libasound2-dev libjack-jackd2-dev \
+  libcurl4-openssl-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev \
+  libxcursor-dev libxext-dev libxi-dev libxinerama-dev libxrandr-dev libxrender-dev \
+  libglu1-mesa-dev mesa-common-dev
+```
+
+Then:
+
+```
+git clone --recursive https://github.com/cloudsp-audio/asp-pullteq-pa1.git
+cd asp-pullteq-pa1
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+```
+
+### Where the plugins end up
+
+```
+build/plugins/devices/pullteq-pa1/pullteq_pa1_plugin_artefacts/Release/VST3/ASP Pullteq P-A1.vst3
+build/plugins/devices/pullteq-pa1/pullteq_pa1_plugin_artefacts/Release/CLAP/ASP Pullteq P-A1.clap
+```
+
+Copy them into your plugin folder:
+
+| | VST3 | CLAP |
+|---|---|---|
+| Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
+| macOS | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
+| Linux | `~/.vst3` | `~/.clap` |
+
+### Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `ASP_BUILD_TESTS` | `OFF` | Also build the device tests (downloads Catch2). Run them with `ctest --test-dir build -C Release`. |
+| `JUCE_DIR` | empty | Path to a JUCE checkout. Empty means "download JUCE 9.0.5". |
+
+Or use the script, which runs the same commands: `python scripts/build.py` (add `--tests` for the
+tests).
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+`main` holds the released versions; `develop` holds the next one.
+
+## Licence
+
+GNU Affero General Public License version 3 (AGPL-3.0), see [LICENSE](LICENSE). Third-party code
+and its licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+ASP Pullteq P-A1 is an independent software model. ClouDSP has no connection to any maker of the
+hardware that inspired it. VST is a registered trademark of Steinberg Media Technologies GmbH.

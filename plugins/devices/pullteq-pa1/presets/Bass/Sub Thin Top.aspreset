@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<AnalogPreset plugin="pullteq-pa1" version="1" name="Sub Thin Top">
+  <Notes></Notes>
+  <Param id="lf_freq" value="3"/>
+  <Param id="lf_boost" value="4.5"/>
+  <Param id="lf_atten" value="9.91"/>
+  <Param id="hf_boost_freq" value="0"/>
+  <Param id="hf_boost" value="7.43"/>
+  <Param id="hf_bandwidth" value="8.41"/>
+  <Param id="hf_atten" value="8.76"/>
+  <Param id="hf_atten_freq" value="0"/>
+  <Param id="eq_in" value="1"/>
+  <Param id="x_trim_in" value="0"/>
+  <Param id="x_trim_out" value="0"/>
+  <Param id="x_mix" value="100"/>
+  <State key="x_trim_link" value="0"/>
+</AnalogPreset>
