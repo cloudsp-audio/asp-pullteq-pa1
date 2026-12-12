@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Oldest supported macOS")
+# The plugin then runs on PCs without the Visual C++ runtime installed.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 project(asp_pullteq_pa1 LANGUAGES C CXX)
 
 option(ASP_BUILD_TESTS "Build the device tests (downloads Catch2)" OFF)

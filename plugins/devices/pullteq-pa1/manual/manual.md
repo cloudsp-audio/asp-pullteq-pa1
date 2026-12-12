@@ -284,22 +284,20 @@ Click the three-line icon (10) to open the menu.
 
 | Item | What it does |
 |---|---|
-| **UI Scale** | Sets the window size: 75%, 85%, 100%, 150% or 200%. |
-| **GPU Acceleration** | Draws the window with your graphics card (ticked) or in software (not ticked). Only shown when your system offers both. |
-| **Animations** | When ticked, knobs and switches glide smoothly to new values, for example when a preset loads. Untick it to make them jump at once. |
-| **Save Settings as Default…** | Saves the current oversampling, UI scale, GPU acceleration and animation settings for new instances of every ClouDSP plugin. It asks first. |
+| **Settings > UI Scale** | Sets the window size: 75%, 85%, 100%, 150% or 200%. |
+| **Settings > GPU Acceleration** | Draws the window with your graphics card (ticked) or in software (not ticked). Only shown when your system offers both. |
+| **Settings > Animations** | When ticked, knobs and switches glide smoothly to new values, for example when a preset loads. Untick it to make them jump at once. |
+| **Settings > Save Settings as Default…** | Saves the current oversampling, UI scale, GPU acceleration and animation settings for new instances of every ClouDSP plugin. It asks first. |
 | **Copy A to B** | See [A/B compare](#ab-compare). |
 | **Open Preset Folder** | Shows your preset folder in your file manager. |
 | **Change Preset Folder…** | Chooses another folder for your presets. Your old presets stay where they are. |
 | **Manual** | Opens this manual. |
 | **Report a Problem…** | Opens a new issue page on GitHub with details about your system filled in, and copies the same details to the clipboard. You need a free GitHub account to send it. |
-| **Check for Updates…** | Asks GitHub whether a newer version exists, and offers to open the release page. |
-| **Website** | Opens the ClouDSP page on GitHub. |
+| **About** | Shows the version, build date, plugin format, system and DAW. **Check for Updates** (or a click on the version) asks GitHub whether a newer version exists and offers to open the release page. **GitHub** opens the plugin's page on GitHub, **Copy Info** copies the details, and **Licences & Credits** lists the open-source software inside the plugin. |
 | **Support Development…** | Opens a page about supporting the project. |
-| **About** | Shows the version, build date, plugin format, system and DAW. From here, **Copy Info** copies these details and **Licences & Credits** lists the open-source software inside the plugin. |
 
 **Privacy.** The plugin only goes online when you click **Check for Updates**, **Report a
-Problem**, **Website**, **Support Development**, or a link in the About box. Nothing is sent when
+Problem**, **GitHub**, **Support Development**, or a link in the About box. Nothing is sent when
 the plugin loads, and nothing is checked in the background.
 
 **Where the window settings are kept.** Oversampling, UI Scale, GPU Acceleration and Animations

@@ -29,35 +29,18 @@ jobs:
             libglu1-mesa-dev mesa-common-dev
 
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ runner.os == 'macOS' && '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"' || '' }}
+        shell: bash
 
       - name: Build
         run: cmake --build build --config Release --parallel 4
 
-      # macOS refuses plugins whose signature does not match the finished bundle, so signing comes
-      # after the build. The zip is made with ditto because a plain upload drops the executable
-      # bit and breaks the bundle.
-      - name: Sign and package (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          cd build/plugins/devices/pullteq-pa1/pullteq_pa1_plugin_artefacts/Release
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          for bundle in "VST3/ASP Pullteq P-A1.vst3" "CLAP/ASP Pullteq P-A1.clap"; do
-            codesign --force --deep --sign - "$bundle"
-            codesign --verify --deep --strict "$bundle"
-            ditto -c -k --keepParent "$bundle" "$GITHUB_WORKSPACE/dist/$(basename "$bundle").zip"
-          done
+      - name: Package
+        run: python3 scripts/package.py
+        shell: bash
 
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'macOS'
-        with:
-          name: asp-pullteq-pa1-macOS
-          path: dist/
-
-      - uses: actions/upload-artifact@v4
-        if: runner.os != 'macOS'
         with:
           name: asp-pullteq-pa1-${{ runner.os }}
-          path: |
-            build/plugins/devices/pullteq-pa1/pullteq_pa1_plugin_artefacts/Release/VST3/
-            build/plugins/devices/pullteq-pa1/pullteq_pa1_plugin_artefacts/Release/CLAP/
+          path: dist/
+          if-no-files-found: error

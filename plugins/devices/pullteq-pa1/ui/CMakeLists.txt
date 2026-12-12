@@ -41,7 +41,7 @@ target_include_directories(pullteq_pa1_ui PUBLIC
 target_compile_features(pullteq_pa1_ui PUBLIC cxx_std_20)
 # The JUCE modules compile into this library too: web view off keeps Linux free of GTK/WebKit.
 target_compile_definitions(pullteq_pa1_ui PUBLIC
-    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+    JUCE_WEB_BROWSER=0 JUCE_USE_CURL=$<PLATFORM_ID:Linux> JUCE_LOAD_CURL_SYMBOLS_LAZILY=1 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(pullteq_pa1_ui
     PUBLIC
         juce::juce_audio_processors
