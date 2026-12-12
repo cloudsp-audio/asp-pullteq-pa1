@@ -6,6 +6,11 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 project(asp_pullteq_pa1 LANGUAGES C CXX)
 
+# Lets the linker drop unused functions; Visual Studio projects leave this off.
+if(MSVC)
+    add_compile_options(/Gy)
+endif()
+
 option(ASP_BUILD_TESTS "Build the device tests (downloads Catch2)" OFF)
 
 # The asp-framework repository, a git submodule in framework/.
