@@ -45,9 +45,8 @@ Formats: VST3 and CLAP, for Windows, macOS and Linux. The plugin works on mono a
 
 ## 2. Installing
 
-Download the plugin from the
-[Releases page](https://github.com/cloudsp-audio/asp-pullteq-pa1/releases) and copy the plugin
-file into your plugin folder:
+Download the plugin from [Gumroad](https://cloudsp.gumroad.com/l/pullteq-pa1). It is free: enter 0,
+or pay what you like. Then copy the plugin file into your plugin folder:
 
 | System | VST3 folder | CLAP folder |
 |---|---|---|
@@ -293,7 +292,7 @@ Click the three-line icon (10) to open the menu.
 | **Change Preset Folder…** | Chooses another folder for your presets. Your old presets stay where they are. |
 | **Manual** | Opens this manual. |
 | **Report a Problem…** | Opens a new issue page on GitHub with details about your system filled in, and copies the same details to the clipboard. You need a free GitHub account to send it. |
-| **About** | Shows the version, build date, plugin format, system and DAW. **Check for Updates** (or a click on the version) asks GitHub whether a newer version exists and offers to open the release page. **GitHub** opens the plugin's page on GitHub, **Copy Info** copies the details, and **Licences & Credits** lists the open-source software inside the plugin. |
+| **About** | Shows the version, build date, plugin format, system and DAW. **Check for Updates** (or a click on the version) asks GitHub whether a newer version exists and offers to open its release page, which links to the download on Gumroad. **GitHub** opens the plugin's page on GitHub, **Copy Info** copies the details, and **Licences & Credits** lists the open-source software inside the plugin. |
 | **Support Development…** | Opens a page about supporting the project. |
 
 **Privacy.** The plugin only goes online when you click **Check for Updates**, **Report a

@@ -77,10 +77,11 @@ Version: 1.0.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manu
 
 ## Download
 
-Ready-made plugins will be on the
-[Releases](https://github.com/cloudsp-audio/asp-pullteq-pa1/releases) page. Every push also builds
-the plugins automatically: open the **Actions** tab, pick a run, and download the files under
-**Artifacts**.
+Download the plugin from [Gumroad](https://cloudsp.gumroad.com/l/pullteq-pa1). It is free: enter 0,
+or pay what you like.
+
+The [Releases](https://github.com/cloudsp-audio/asp-pullteq-pa1/releases) page has the list of
+changes and the PDF manual for each version.
 
 ### macOS: first start
 
