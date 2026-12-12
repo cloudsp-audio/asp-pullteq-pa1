@@ -50,7 +50,8 @@ class PullteqPa1Processor final : public juce::AudioProcessor,
     const juce::String getName() const override { return JucePlugin_Name; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.2; }
+    // Any thread; 0 before the first prepareToPlay.
+    double getTailLengthSeconds() const override { return tailSeconds_.load(); }
 
     analog::presets::PresetManager &presetManager() noexcept { return presets_; }
     analog::abcompare::AbCompare &abCompare() noexcept { return abCompare_; }
@@ -125,6 +126,8 @@ class PullteqPa1Processor final : public juce::AudioProcessor,
     std::atomic<bool> inTrimTouched_{false};
     std::atomic<bool> outTrimTouched_{false};
     std::atomic<bool> prepared_{false};
+    // Core tail plus the oversampling part of the setting in use at prepareToPlay.
+    std::atomic<double> tailSeconds_{0.0};
     analog::shared::OversampledDevice device_;
     // D2: the dry signal for Mix below 100 %, through the same resampling as device_.
     analog::shared::OversampledDevice dryAligner_;

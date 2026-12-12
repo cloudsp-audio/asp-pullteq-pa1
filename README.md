@@ -66,7 +66,7 @@ How to read these honestly:
 
 Product names in the graphs belong to their owners and are used only to say what was measured.
 
-Version: 0.1.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manual.md).
+Version: 1.0.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manual.md).
 
 ## Formats and platforms
 

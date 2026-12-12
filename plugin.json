@@ -7,7 +7,7 @@
   "tags": ["Equalizer", "Tube", "Passive", "Program EQ"],
   "license": "agpl-3.0",
   "url": "https://github.com/cloudsp-audio/asp-pullteq-pa1",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "formats": ["vst3", "clap"],
   "systems": ["win", "mac", "linux"],
   "architectures": ["x64", "arm64"],

@@ -403,6 +403,7 @@ void PullteqPa1Processor::prepareToPlay(double sampleRate, int samplesPerBlock) 
     dryPad_.prepare(largestLatency, maxBlockSize_, maxDeviceChannels, dryFadeSamples);
     dryPad_.setDelay(device_.getLatencySamples());
     dryPad_.reset();
+    tailSeconds_ = device_.getTailSamples() / sampleRate;
     setLatencySamples(activeLatency());
     latencyDirty_ = false;
     prepared_ = true;
@@ -515,17 +516,12 @@ void PullteqPa1Processor::processChunk(juce::AudioBuffer<float> &buffer, int sta
 juce::AudioProcessorEditor *PullteqPa1Processor::createEditor() {
     // JUCE destroys the editor before the processor, so capturing `this` is safe.
     const auto provider = [this] {
-        using analog::shared::RenderMode;
         const auto status = oversamplingStatus().read();
         OversamplingDiagnosticsView view;
-        view.offlineMode = status.detectedMode == RenderMode::Offline;
-        view.linearPhase = status.phase == analog::shared::OversamplingPhase::LinearPhase;
-        view.activeFactor = static_cast<int>(status.activeFactor);
-        view.reportedLatencySamples = status.reportedLatency;
+        view.realtimeLatencySamples = device_.latencyFor({realtimeFactor(), realtimePhase()});
         view.offlinePassRunning = status.offlinePassRunning;
         view.lastOfflinePassSeconds = status.lastOfflinePassSeconds;
         view.lastOfflinePassFactor = static_cast<int>(status.lastOfflinePassFactor);
-        view.lastOfflinePassFactorChanged = status.lastOfflinePassFactorChanged;
         view.hasOfflinePass = status.offlinePassCount > 0;
         return view;
     };

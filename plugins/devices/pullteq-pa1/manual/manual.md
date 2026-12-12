@@ -275,8 +275,8 @@ Click the oversampling button (9) to open its menu:
   compensates for it.
 
 The button shows the real-time setting, for example "1x ZL" or "2x LP". The bottom of the menu
-shows the current latency in samples and milliseconds, and tells you when your DAW is rendering
-offline.
+always shows the real-time latency in samples and milliseconds, whatever mode your DAW is in. After
+an export, it also shows how long the last offline render took and at which oversampling.
 
 ### The menu
 
