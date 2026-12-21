@@ -13,7 +13,7 @@ DEVICE = ROOT / "plugins/devices/pullteq-pa1"
 BUILT = ROOT / "build/plugins/devices/pullteq-pa1/pullteq_pa1_plugin_artefacts/Release"
 NAME = "ASP Pullteq P-A1"
 MANUAL = DEVICE / "manual" / f"{NAME} Manual.pdf"
-VERSION = (DEVICE / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = (DEVICE / "VERSION.txt").read_text(encoding="utf-8").strip()
 SYSTEM = platform.system()
 LABEL = {"Windows": "Windows-x64", "Darwin": "macOS-universal", "Linux": "Linux-x64"}[SYSTEM]
 
