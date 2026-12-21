@@ -293,8 +293,8 @@ Click the oversampling button (9) to open its menu:
 
 | Row | Choices | Starts at |
 |---|---|---|
-| **Real-time** (playback and recording) | 1x, 2x, 4x | 1x |
-| Phase for real-time | Zero latency, Linear phase | Zero latency |
+| **Real-time** (playback and recording) | 1x, 2x, 4x | 2x |
+| Phase for real-time | Zero latency, Linear phase | Linear phase |
 | **Offline** (render and export) | 1x, 2x, 4x | 4x |
 | Phase for offline | Zero latency, Linear phase | Zero latency |
 
@@ -305,7 +305,8 @@ Click the oversampling button (9) to open its menu:
 - **Linear phase** (shown as LP) keeps the phase untouched, but adds a small delay. Your DAW
   compensates for it.
 
-The button shows the real-time setting, for example "1x ZL" or "2x LP". The bottom of the menu
+The button shows the real-time setting. At first it reads "2x LP"; after you change it, it might
+read "1x ZL". The bottom of the menu
 always shows the real-time latency in samples and milliseconds, whatever mode your DAW is in. After
 an export, it also shows how long the last offline render took and at which oversampling.
 
