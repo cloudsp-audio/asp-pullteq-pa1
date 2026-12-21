@@ -2,7 +2,8 @@
 // formatting"). They lock behavior; they are not accuracy tests. Any intended change to the core
 // output needs a new golden file, stored by dsp-tester from a passing build.
 //  - output_digest.txt: the default build (AmpVariant::StaticLoop, S6 transformer), baseline
-//    stored 2026-11-13 after plan S4-S6 changed the output on purpose.
+//    stored 2026-12-19 from the core refitted to the reference plugin (approved sound change)
+//    (earlier baselines: 2026-11-13, S4-S6).
 //  - output_digest_lineargain.txt: AmpVariant::LinearGain, the first build. These are the
 //    original golden values and must never change: S4-S6 promises that variant reproduces the
 //    old output bit for bit.

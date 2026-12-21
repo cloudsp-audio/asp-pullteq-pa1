@@ -2,6 +2,7 @@
 #include "devices/pullteq-pa1/PassiveNetwork.h"
 
 #include "devices/pullteq-pa1/NetworkValues.h"
+#include "devices/pullteq-pa1/PairChecks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -57,17 +58,18 @@ void stampResistor(Matrix &conductances, Node a, Node b, double ohms) noexcept {
     stamp(conductances, a, b, 1.0 / ohms);
 }
 
-// The trapezoidal rule moves a resonance down as it nears Nyquist. Scaling L and C by
-// the same factor puts the digital peak back on the analog frequency and keeps its
-// impedance, so its height is unchanged. Pass-1 measure; oversampling replaces it later.
+// The trapezoidal rule moves a resonance down as it nears Nyquist and narrows it. These L and C
+// put the digital peak back on the analog frequency and give the reactance its analog slope
+// there, so the peak keeps its width; its height is set by the resistance and is unchanged.
 SeriesRlcValues prewarpResonance(SeriesRlcValues resonator, double sampleRate) noexcept {
     const double resonanceHz =
         1.0 / (2.0 * std::numbers::pi * std::sqrt(resonator.henries * resonator.farads));
     const double ratio = std::min(resonanceHz / sampleRate, highestPrewarpRatio);
     const double halfAngle = std::numbers::pi * ratio;
-    const double scale = halfAngle / std::tan(halfAngle);
-    resonator.henries *= scale;
-    resonator.farads *= scale;
+    const double cosine = std::cos(halfAngle);
+    const double sincRatio = halfAngle / std::sin(halfAngle);
+    resonator.henries *= cosine * cosine;
+    resonator.farads *= sincRatio * sincRatio;
     return resonator;
 }
 
@@ -110,11 +112,12 @@ void PassiveNetwork::setControls(const NetworkControls &controls) noexcept {
     const double samplePeriod = 1.0 / sampleRate_;
     companions_[hfBoost] = makeCompanion(prewarpResonance(resonator, sampleRate_), samplePeriod);
     companions_[hfAtten] = makeCompanion(
-        {network_values::hfAttenSeriesOhms, 0.0, network_values::hfAttenFarads[hfA]}, samplePeriod);
-    companions_[lfAtten] =
-        makeCompanion({0.0, 0.0, network_values::lfAttenFarads[lf]}, samplePeriod);
-    companions_[lfBoost] =
-        makeCompanion({0.0, 0.0, network_values::lfBoostFarads[lf]}, samplePeriod);
+        {network_values::hfAttenSeriesOhms[hfA], 0.0, network_values::hfAttenFarads[hfA]},
+        samplePeriod);
+    companions_[lfAtten] = makeCompanion(
+        {network_values::lfAttenCapOhms[lf], 0.0, network_values::lfAttenFarads[lf]}, samplePeriod);
+    companions_[lfBoost] = makeCompanion(
+        {network_values::lfBoostCapOhms[lf], 0.0, network_values::lfBoostFarads[lf]}, samplePeriod);
     companions_[load] = makeCompanion({0.0, 0.0, network_values::loadFarads}, samplePeriod);
 
     const double boost = std::clamp(controls.hfBoostFraction, 0.0, 1.0);
@@ -142,6 +145,23 @@ void PassiveNetwork::setControls(const NetworkControls &controls) noexcept {
     // A conductance matrix with a path to ground from every node is never singular;
     // if it ever were, the previous inverse stays in use.
     (void)analog::math::invert(conductances, inverse_);
+    updatePairValues();
+}
+
+void PassiveNetwork::updatePairValues() noexcept {
+    using analog::math::splat;
+    pair_.emfGain = splat(emfGain_);
+    pair_.sourceOhms = splat(sourceOhms_);
+    pair_.inductorStep = splat(companions_[hfBoost].inductorStep);
+    pair_.boostHistoryStep =
+        splat(companions_[hfBoost].capacitorStep - companions_[hfBoost].inductorStep);
+    for (std::size_t branch = 0; branch < networkBranchCount; ++branch) {
+        pair_.conductance[branch] = splat(companions_[branch].conductance);
+        pair_.capacitorStep[branch] = splat(companions_[branch].capacitorStep);
+    }
+    for (std::size_t row = 0; row < solvedNodeCount; ++row)
+        for (std::size_t column = 0; column < nodeCount; ++column)
+            pair_.inverse[row][column] = splat(inverse_[firstSolvedNode + row][column]);
 }
 
 double PassiveNetwork::processSample(NetworkState &state, double generatorVolts) const noexcept {
@@ -170,62 +190,96 @@ double PassiveNetwork::processSample(NetworkState &state, double generatorVolts)
     return volts[index(output)];
 }
 
-// processSample for two channels in one register pair: per lane the same operations in the same
-// order (DoublePair.h), so each result is bit-identical to processSample.
-void PassiveNetwork::processSamplePair(NetworkState &left, NetworkState &right, double leftVolts,
-                                       double rightVolts, double &leftOut,
-                                       double &rightOut) const noexcept {
-    using analog::math::DoublePair;
+NetworkStatePair NetworkStatePair::load(const NetworkState &left,
+                                        const NetworkState &right) noexcept {
     using analog::math::pairOf;
-    using analog::math::splat;
-    std::array<DoublePair, networkBranchCount> amps{};
-    std::array<DoublePair, networkBranchCount> history{};
-    std::array<DoublePair, nodeCount> currents{};
-    for (DoublePair &current : currents)
-        current = splat(0.0);
-    currents[index(input)] = splat(emfGain_) * pairOf(leftVolts, rightVolts) / splat(sourceOhms_);
+    NetworkStatePair pair{};
     for (std::size_t branch = 0; branch < networkBranchCount; ++branch) {
-        const analog::network::SeriesRlcCompanion &companion = companions_[branch];
-        const analog::network::SeriesRlcState &l = left[branch];
-        const analog::network::SeriesRlcState &r = right[branch];
-        amps[branch] = pairOf(l.amps, r.amps);
-        history[branch] = pairOf(l.capacitorVolts, r.capacitorVolts) +
-                          splat(companion.capacitorStep - companion.inductorStep) * amps[branch] -
-                          pairOf(l.inductorVolts, r.inductorVolts);
-        const DoublePair current = splat(companion.conductance) * history[branch];
-        currents[index(branchEnds[branch].from)] =
-            currents[index(branchEnds[branch].from)] + current;
-        if (branchEnds[branch].to != ground)
-            currents[index(branchEnds[branch].to)] =
-                currents[index(branchEnds[branch].to)] - current;
+        pair.capacitorVolts[branch] =
+            pairOf(left[branch].capacitorVolts, right[branch].capacitorVolts);
+        pair.amps[branch] = pairOf(left[branch].amps, right[branch].amps);
     }
+    pair.inductorVolts = pairOf(left[hfBoost].inductorVolts, right[hfBoost].inductorVolts);
+    return pair;
+}
 
-    std::array<DoublePair, nodeCount> volts{};
-    for (std::size_t row = firstSolvedNode; row < nodeCount; ++row) {
-        DoublePair sum = splat(0.0);
-        for (std::size_t column = 0; column < nodeCount; ++column)
-            sum = sum + splat(inverse_[row][column]) * currents[column];
-        volts[row] = sum;
-    }
-
+void NetworkStatePair::store(NetworkState &left, NetworkState &right) const noexcept {
+    using analog::math::leftOf;
+    using analog::math::rightOf;
     for (std::size_t branch = 0; branch < networkBranchCount; ++branch) {
-        const analog::network::SeriesRlcCompanion &companion = companions_[branch];
-        const Node to = branchEnds[branch].to;
-        const DoublePair from = volts[index(branchEnds[branch].from)];
-        const DoublePair branchVolts = to == ground ? from : from - volts[index(to)];
-        const DoublePair newAmps = splat(companion.conductance) * (branchVolts - history[branch]);
-        const DoublePair inductor = splat(companion.inductorStep) * (newAmps - amps[branch]) -
-                                    pairOf(left[branch].inductorVolts, right[branch].inductorVolts);
-        const DoublePair capacitor =
-            pairOf(left[branch].capacitorVolts, right[branch].capacitorVolts) +
-            splat(companion.capacitorStep) * (newAmps + amps[branch]);
-        left[branch] = {analog::math::leftOf(capacitor), analog::math::leftOf(newAmps),
-                        analog::math::leftOf(inductor)};
-        right[branch] = {analog::math::rightOf(capacitor), analog::math::rightOf(newAmps),
-                         analog::math::rightOf(inductor)};
+        left[branch] = {leftOf(capacitorVolts[branch]), leftOf(amps[branch]), 0.0};
+        right[branch] = {rightOf(capacitorVolts[branch]), rightOf(amps[branch]), 0.0};
     }
-    leftOut = analog::math::leftOf(volts[index(output)]);
-    rightOut = analog::math::rightOf(volts[index(output)]);
+    left[hfBoost].inductorVolts = leftOf(inductorVolts);
+    right[hfBoost].inductorVolts = rightOf(inductorVolts);
+}
+
+bool NetworkStatePair::isAtRest() const noexcept {
+    bool zero = isZero(inductorVolts);
+    for (std::size_t branch = 0; branch < networkBranchCount && zero; ++branch)
+        zero = isZero(capacitorVolts[branch]) && isZero(amps[branch]);
+    return zero;
+}
+
+// processSample written out per branch (DoublePair.h): the same operations on every value that is
+// not zero. What is left out (an inductor of 0 H, currents added to 0) can only change the sign
+// of a zero, and the row sums start at +0, so that never reaches the output.
+void PassiveNetwork::processPairs(NetworkStatePair &state, analog::math::DoublePair *samples,
+                                  int count) const noexcept {
+    using analog::math::DoublePair;
+    const PairValues &k = pair_;
+    NetworkStatePair s = state;
+
+    const auto history = [&](std::size_t branch) {
+        return s.capacitorVolts[branch] + k.capacitorStep[branch] * s.amps[branch];
+    };
+    const auto advanceCapacitor = [&](std::size_t branch, DoublePair branchVolts,
+                                      DoublePair branchHistory) {
+        const DoublePair amps = k.conductance[branch] * (branchVolts - branchHistory);
+        s.capacitorVolts[branch] =
+            s.capacitorVolts[branch] + k.capacitorStep[branch] * (amps + s.amps[branch]);
+        s.amps[branch] = amps;
+    };
+
+    for (int i = 0; i < count; ++i) {
+        const DoublePair boostHistory =
+            s.capacitorVolts[hfBoost] + k.boostHistoryStep * s.amps[hfBoost] - s.inductorVolts;
+        const DoublePair hfAttenHistory = history(hfAtten);
+        const DoublePair lfAttenHistory = history(lfAtten);
+        const DoublePair lfBoostHistory = history(lfBoost);
+        const DoublePair loadHistory = history(load);
+
+        const DoublePair sourceAmps = k.emfGain * samples[i] / k.sourceOhms;
+        const DoublePair boostAmps = k.conductance[hfBoost] * boostHistory;
+        const DoublePair hfAttenAmps = k.conductance[hfAtten] * hfAttenHistory;
+        const DoublePair lfAttenAmps = k.conductance[lfAtten] * lfAttenHistory;
+        const DoublePair mainAmps = lfAttenAmps - boostAmps;
+        const DoublePair outputAmps = k.conductance[load] * loadHistory - lfAttenAmps;
+        const DoublePair lfAmps = k.conductance[lfBoost] * lfBoostHistory - hfAttenAmps;
+
+        const auto nodeVolts = [&](Node node) {
+            const auto &row = k.inverse[index(node) - firstSolvedNode];
+            return analog::math::splat(0.0) + row[input] * sourceAmps +
+                   row[hfBoostWiper] * boostAmps + row[mainNode] * mainAmps +
+                   row[hfAttenWiper] * hfAttenAmps + row[output] * outputAmps +
+                   row[lfNode] * lfAmps;
+        };
+        const DoublePair boostVolts = nodeVolts(hfBoostWiper);
+        const DoublePair mainVolts = nodeVolts(mainNode);
+        const DoublePair hfAttenVolts = nodeVolts(hfAttenWiper);
+        const DoublePair outputVolts = nodeVolts(output);
+        const DoublePair lfVolts = nodeVolts(lfNode);
+
+        const DoublePair boostBefore = s.amps[hfBoost];
+        advanceCapacitor(hfBoost, boostVolts - mainVolts, boostHistory);
+        s.inductorVolts = k.inductorStep * (s.amps[hfBoost] - boostBefore) - s.inductorVolts;
+        advanceCapacitor(hfAtten, hfAttenVolts - lfVolts, hfAttenHistory);
+        advanceCapacitor(lfAtten, mainVolts - outputVolts, lfAttenHistory);
+        advanceCapacitor(lfBoost, lfVolts, lfBoostHistory);
+        advanceCapacitor(load, outputVolts, loadHistory);
+        samples[i] = outputVolts;
+    }
+    state = s;
 }
 
 double PassiveNetwork::flatMidbandGain() const noexcept {

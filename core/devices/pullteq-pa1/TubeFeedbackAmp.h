@@ -3,7 +3,6 @@
 #include "components/math/DoublePair.h"
 #include "devices/pullteq-pa1/AmpValues.h"
 
-#include <array>
 #include <cstdint>
 
 namespace analog::pullteq_pa1 {
@@ -12,15 +11,22 @@ namespace analog::pullteq_pa1 {
 struct AmpConfig {
     double smallSignalGain; // closed loop, HS-29 secondary to S-217-D secondary
     double fullScaleVolts;  // volts per device sample (plan A1)
-    double loopDesensitivity = amp_values::loopDesensitivity;         // > 1
-    double tubeCurrentLimitVolts = amp_values::tubeCurrentLimitVolts; // > 0
-    double tubeCurvatureVolts = amp_values::tubeCurvatureVolts;       // > 0
-    // 0 gives a symmetric tube stage; the small-signal gain does not depend on it.
+    double loopDesensitivity = amp_values::loopDesensitivity;           // > 1
+    double tubeCurrentLimitVolts = amp_values::tubeCurrentLimitVolts;   // > 0, positive side
+    double tubeNegativeLimitVolts = amp_values::tubeNegativeLimitVolts; // > 0, negative side
+    double tubeCurvatureVolts = amp_values::tubeCurvatureVolts;         // > 0
+    // 0 with equal limits gives a symmetric tube stage; the small-signal gain does not depend on
+    // it.
     double tubeImbalanceVolts = amp_values::tubeImbalanceVolts;
-    double coreRisePerVolt = amp_values::coreRisePerVolt; // >= 0
+    // Flux gain (AmpValues.h); 0 switches it off.
+    double fluxGainPerVolt = amp_values::fluxGainPerVolt;                       // >= 0
+    double fluxKneeVolts = amp_values::fluxKneeVolts;                           // >= 0
+    double fluxKneeWidthVolts = amp_values::fluxKneeWidthVolts;                 // > 0
+    double fluxNegativeKneeVolts = amp_values::fluxNegativeKneeVolts;           // >= 0
+    double fluxNegativeKneeWidthVolts = amp_values::fluxNegativeKneeWidthVolts; // > 0
     // 0 gives odd harmonics only.
-    double coreStandingFluxVolts = amp_values::coreStandingFluxVolts;
-    double lowCornerHz = amp_values::outputLowCornerHz; // closed loop
+    double standingFluxVolts = amp_values::standingFluxVolts;
+    double lowCornerHz = amp_values::outputLowCornerHz;
     double highCornerHz = amp_values::outputHighCornerHz;
     // highCornerHz is matched exactly at this frequency (clamped below Nyquist).
     double highMatchHz = amp_values::outputHighMatchHz;
@@ -30,23 +36,19 @@ struct AmpConfig {
 // pass 1, when the loop had no memory; tests and PullteqConfig use it).
 enum class AmpVariant { LinearGain, StaticLoop };
 
-// Spec S4-S6 as one block: the two tube stages, the S-217-D output transformer and the feedback
-// taken from its tertiary winding, so the loop encloses the core (schematic SCH-1).
+// Spec S4-S6 as one block: the two tube stages inside the feedback loop, then the S-217-D output
+// transformer as a high-pass whose flux sets a small gain (design-bass-harmonics, 2026-12-19).
 //
-// With e the secondary voltage, x the input and D the loop desensitivity:
-//   tube stage    j = J * S((D G x - (D - 1) e) / J)   current in the load, limited to +-J
-//   core          m = (M(q0 + q) - M(q0)) / M'(q0)     magnetizing current
-//                 M(f) = f / sqrt(1 + k|f|)
-//   flux          dq/dt = 2 pi * magnetizingCornerHz * e
-//   output        e = j - m
-// q0 is the standing flux of unequal plate currents; dividing by M'(q0) keeps the small-signal
-// inductance, so the low corner does not depend on the core constants.
+// With v the loop's output, x the input, G the gain and D the loop desensitivity:
+//   tube loop     v = J * S((D G x - (D - 1) v) / J)   no memory; J is the limit of the side
+//                 the drive is on
+//   low corner    e = v high-passed at lowCornerHz, low = v - e
+//   flux          q = low * fluxReferenceHz / lowCornerHz
+//   output        y = e * (1 + c (E(q + q0) - E(q0)))   E in AmpValues.h
 // S(w) = w / (1 + c w^2 + w^8)^(1/8), shifted by the imbalance: nearly straight with a small
-// cubic term, then a firm limit. At small signal this is the gain G with a high-pass at
-// lowCornerHz. The magnetizing current uses up tube current, so the limit comes earlier at low
-// frequency, and the loop corrects the core's distortion only while the tubes have current left.
-// Trapezoidal rule; one equation in e per sample, solved by bracketed Newton. A one-pole
-// low-pass for the transformer's top end follows.
+// cubic term, then a firm limit. One equation in v per sample, solved by bracketed Newton. The
+// tube's DC stays in the flux on purpose: the constants are fitted with it. A one-pole low-pass
+// for the transformer's top end follows.
 class TubeFeedbackAmp {
   public:
     static constexpr int maxIterations = 16;
@@ -58,61 +60,59 @@ class TubeFeedbackAmp {
     // Input and output in device samples (1.0 = fullScaleVolts) at the HS-29 secondary and
     // the S-217-D secondary. LinearGain returns smallSignalGain * input exactly.
     [[nodiscard]] double processSample(double input) noexcept;
-    // Two independent amplifiers (left and right) for one sample each, solved side by side so
-    // their Newton steps can overlap in the CPU. Each result is bit-identical to processSample.
-    static void processSamplePair(TubeFeedbackAmp &left, TubeFeedbackAmp &right, double leftInput,
-                                  double rightInput, double &leftOutput,
-                                  double &rightOutput) noexcept;
-
-    // Both amplifiers' fixed values, one lane each. Valid until either is prepared again.
-    struct PairConstants {
-        analog::math::DoublePair feedback, tubeLimit, tubeOffset, tubeCurvature,
-            threeQuarterCurvature, tubeVoltsScale, tubeOffsetValue, tubeScale, fluxStep,
-            coreStandingFlux, coreRise, coreRestCurrent, coreRestScale, tolerance, lowestDrive,
-            highestDrive, two, half;
-    };
-    [[nodiscard]] static PairConstants pairConstants(const TubeFeedbackAmp &left,
-                                                     const TubeFeedbackAmp &right) noexcept;
-    // processSamplePair with the constants of pairConstants(left, right) computed once.
-    static void processSamplePair(const PairConstants &constants, TubeFeedbackAmp &left,
-                                  TubeFeedbackAmp &right, double leftInput, double rightInput,
-                                  double &leftOutput, double &rightOutput) noexcept;
+    // Two amplifiers (left and right) prepared with the same config, over count finite samples in
+    // place (count <= maxRunSamples). Each lane gives the same samples as processSample. Returns
+    // false, with both amplifiers unchanged, if a result is not finite or the variant is
+    // LinearGain; processSample handles those.
+    static constexpr int maxRunSamples = 16;
+    [[nodiscard]] static bool processPairs(TubeFeedbackAmp &left, TubeFeedbackAmp &right,
+                                           analog::math::DoublePair *samples, int count) noexcept;
 
     // Non-finite input or output: the state was reset and the sample replaced by 0.
     [[nodiscard]] std::uint64_t getStageResetCount() const noexcept { return stageResetCount_; }
     // The solver hit maxIterations and kept its last bracketed estimate.
     [[nodiscard]] std::uint64_t getFallbackCount() const noexcept { return fallbackCount_; }
-    // Samples solved in n iterations, at index n (index 0 unused).
-    [[nodiscard]] const std::array<std::uint64_t, maxIterations + 1> &
-    getIterationHistogram() const noexcept {
-        return iterationHistogram_;
-    }
 
   private:
+    // Limit J in volts and curvature c = 2 (J / tubeCurvatureVolts)^2 for one sign of the drive.
+    struct TubeSide {
+        double limit = 1.0;
+        double curvature = 0.0;
+    };
+    [[nodiscard]] static TubeSide tubeSide(double limitVolts, double curvatureVolts) noexcept;
     struct TubePoint {
         double volts;
         double slope;
     };
-    // One solve in progress: the bracket of the root and the current estimate of e.
+    // One solve in progress: the bracket of the root and the current estimate of v.
     struct LoopState {
         double driveVolts;
-        double fluxCarry;
         double low;
         double high;
         double output;
-        double magnetizingVolts;
     };
-    // Both amplifiers' solves in progress, one lane each (processSamplePair).
+    // The tube constants and solves in progress, two independent samples per pair.
+    struct PairConstants {
+        analog::math::DoublePair feedback, positiveLimit, negativeLimit, positiveCurvature,
+            negativeCurvature, tubeOffset, tubeRestVolts, tubeScale, tolerance, lowestDrive,
+            highestDrive, half, threeQuarters;
+    };
     struct PairLoop {
-        analog::math::DoublePair driveVolts, fluxCarry, low, high, output, magnetizingVolts;
+        analog::math::DoublePair driveVolts, low, high, output;
         analog::math::PairMask active;
     };
-    [[nodiscard]] static analog::math::PairMask stepLoopPair(const PairConstants &k,
-                                                             PairLoop &loop) noexcept;
+    [[nodiscard]] PairConstants pairConstants() const noexcept;
+    static void stepLoopPair(const PairConstants &k, PairLoop &loop) noexcept;
+    // Input volts to tube volts for every lane, in place. Returns the lanes that hit
+    // maxIterations.
+    [[nodiscard]] int solveLoops(analog::math::DoublePair *volts, int pairs) const noexcept;
+    [[nodiscard]] analog::math::DoublePair
+    fluxSizePair(analog::math::DoublePair fluxVolts) const noexcept;
     [[nodiscard]] TubePoint tube(double driveVolts) const noexcept;
     [[nodiscard]] LoopState beginLoop(double inputVolts) const noexcept;
-    [[nodiscard]] bool stepLoop(LoopState &loop, int iteration) noexcept;
-    [[nodiscard]] double finishLoop(const LoopState &loop) noexcept;
+    [[nodiscard]] bool stepLoop(LoopState &loop) const noexcept;
+    [[nodiscard]] double finishLoop(double tubeVolts) noexcept;
+    [[nodiscard]] double fluxSize(double fluxVolts) const noexcept;
     [[nodiscard]] double solveLoop(double inputVolts) noexcept;
     [[nodiscard]] double checkedOutput(double output) noexcept;
 
@@ -121,27 +121,31 @@ class TubeFeedbackAmp {
     double fullScaleVolts_ = 1.0;
     double driveGain_ = 1.0;
     double feedback_ = 0.0;
-    double tubeLimit_ = 1.0;
-    double tubeCurvature_ = 0.0;
+    TubeSide tubePositive_;
+    TubeSide tubeNegative_;
     double tubeOffset_ = 0.0;
-    double tubeOffsetValue_ = 0.0;
+    double tubeRestVolts_ = 0.0;
     double tubeScale_ = 1.0;
     double tubeLowVolts_ = -1.0;
     double tubeHighVolts_ = 1.0;
-    double coreRise_ = 0.0;
-    double coreStandingFlux_ = 0.0;
-    double coreRestCurrent_ = 0.0;
-    double coreRestScale_ = 1.0;
-    double fluxStep_ = 0.0;
-    double linearGuessGain_ = 1.0;
+    double lowCornerStep_ = 0.0;
+    double highPassGain_ = 1.0;
+    double fluxScale_ = 0.0;
+    double fluxGain_ = 0.0;
+    double fluxKnee_ = 0.0;
+    double fluxKneeWidthSquared_ = 1.0;
+    double fluxNegativeKnee_ = 0.0;
+    double fluxNegativeKneeWidthSquared_ = 1.0;
+    double standingFlux_ = 0.0;
+    double standingFluxSize_ = 0.0;
     double lowPassGain_ = 1.0;
     double tolerance_ = 0.0;
-    double fluxCarry_ = 0.0;
-    double magnetizingVolts_ = 0.0;
+    // Zero input solves to exactly zero, so silence needs no solving.
+    bool restsAtZero_ = false;
+    double lowCornerState_ = 0.0;
     double lowPassState_ = 0.0;
     std::uint64_t stageResetCount_ = 0;
     std::uint64_t fallbackCount_ = 0;
-    std::array<std::uint64_t, maxIterations + 1> iterationHistogram_{};
 };
 
 } // namespace analog::pullteq_pa1

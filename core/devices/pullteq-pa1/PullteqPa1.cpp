@@ -6,6 +6,7 @@
 #include "devices/pullteq-pa1/AudioTaper.h"
 #include "devices/pullteq-pa1/InputTransformerStage.h"
 #include "devices/pullteq-pa1/NetworkValues.h"
+#include "devices/pullteq-pa1/PairChecks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,6 +19,7 @@ namespace {
 
 // Controls are re-read and the network matrix rebuilt once per this many samples.
 constexpr int controlInterval = 16;
+static_assert(controlInterval <= TubeFeedbackAmp::maxRunSamples);
 constexpr double smoothingSeconds = 0.02;
 constexpr double settledDialDistance = 1.0e-4;
 // spec §3 stepped selectors: a new position is crossfaded in over this time (see applyControls).
@@ -48,8 +50,20 @@ double flatMakeupGain(const PullteqConfig &config) noexcept {
 // first build's make-up gain, split as the S3 x2 step-up times the amplifier. The line-level
 // source makes it the same for every generator resistance.
 AmpConfig makeAmpConfig(const PullteqConfig &config) noexcept {
-    return AmpConfig{.smallSignalGain = flatMakeupGain(config) / amp_values::interstageStepUp,
-                     .fullScaleVolts = config.fullScaleVolts};
+    return AmpConfig{.smallSignalGain = amp_values::flatLevelTrim * flatMakeupGain(config) /
+                                        amp_values::interstageStepUp,
+                     .fullScaleVolts = config.fullScaleVolts,
+                     .tubeCurrentLimitVolts = config.tubeCurrentLimitVolts,
+                     .tubeNegativeLimitVolts = config.tubeNegativeLimitVolts,
+                     .tubeCurvatureVolts = config.tubeCurvatureVolts,
+                     .tubeImbalanceVolts = config.tubeImbalanceVolts,
+                     .fluxGainPerVolt = config.fluxGainPerVolt,
+                     .fluxKneeVolts = config.fluxKneeVolts,
+                     .fluxKneeWidthVolts = config.fluxKneeWidthVolts,
+                     .fluxNegativeKneeVolts = config.fluxNegativeKneeVolts,
+                     .fluxNegativeKneeWidthVolts = config.fluxNegativeKneeWidthVolts,
+                     .standingFluxVolts = config.standingFluxVolts,
+                     .lowCornerHz = config.outputLowCornerHz};
 }
 
 // Non-finite input becomes silence, so it can never reach the output or later state.
@@ -119,31 +133,42 @@ void PullteqPa1::reset() noexcept {
 // spec §3: dial positions to circuit values. With the key OUT, every boost and
 // attenuate control acts as if it were at zero (spec §3 IN/OUT key, Q2.5a).
 NetworkControls PullteqPa1::readControls(bool smooth) noexcept {
-    const bool keyIn = targets_[eqIn].load() >= 0.5;
+    std::array<double, parameterCount> targets{};
+    for (std::size_t i = 0; i < parameterCount; ++i)
+        targets[i] = targets_[i].load();
+    if (dialsSettled_ && targets == readTargets_)
+        return readControls_;
+    readTargets_ = targets;
+    dialsSettled_ = true;
+
+    const bool keyIn = targets[eqIn] >= 0.5;
     for (std::size_t dial = 0; dial < dialCount; ++dial) {
         const bool forcedToZero = !keyIn && dialParameters[dial] != hfBandwidth;
-        const double target = forcedToZero ? 0.0 : targets_[dialParameters[dial]].load();
+        const double target = forcedToZero ? 0.0 : targets[dialParameters[dial]];
         const double distance = target - smoothedDials_[dial];
         const bool settled = !smooth || std::abs(distance) < settledDialDistance;
         smoothedDials_[dial] = settled ? target : smoothedDials_[dial] + smoothingStep_ * distance;
+        dialsSettled_ = dialsSettled_ && settled;
     }
 
     NetworkControls controls;
-    controls.lfBoostOhms = audio_taper::resistanceFractionAtDial(
-                               smoothedDials_[lfBoostDial], audio_taper::lfBoostPointerLeadDials) *
-                           network_values::lfBoostPotOhms;
-    controls.lfAttenOhms = audio_taper::resistanceFractionAtDial(
-                               smoothedDials_[lfAttenDial], audio_taper::lfAttenPointerLeadDials) *
-                           network_values::lfAttenPotOhms;
-    controls.hfBoostFraction = smoothedDials_[hfBoostDial] / dialMaximum;
+    controls.lfBoostOhms = audio_taper::valueAtDial(
+        audio_taper::lfBoostOhms, audio_taper::lfBoostSlopes, smoothedDials_[lfBoostDial]);
+    controls.lfAttenOhms = audio_taper::valueAtDial(
+        audio_taper::lfAttenOhms, audio_taper::lfAttenSlopes, smoothedDials_[lfAttenDial]);
+    controls.hfBoostFraction = audio_taper::valueAtDial(
+        audio_taper::hfBoostFractions, audio_taper::hfBoostSlopes, smoothedDials_[hfBoostDial]);
     controls.bandwidthOhms =
-        smoothedDials_[bandwidthDial] / dialMaximum * network_values::bandwidthPotOhms;
-    controls.hfAttenFraction = smoothedDials_[hfAttenDial] / dialMaximum;
-    controls.lfPosition = nearestPosition(network_values::lfPositionsHz, targets_[lfFreq].load());
+        network_values::bandwidthPotOhms *
+        audio_taper::bandwidthFraction(smoothedDials_[bandwidthDial] / dialMaximum);
+    controls.hfAttenFraction = audio_taper::valueAtDial(
+        audio_taper::hfAttenFractions, audio_taper::hfAttenSlopes, smoothedDials_[hfAttenDial]);
+    controls.lfPosition = nearestPosition(network_values::lfPositionsHz, targets[lfFreq]);
     controls.hfBoostPosition =
-        nearestPosition(network_values::hfBoostPositionsHz, targets_[hfBoostFreq].load());
+        nearestPosition(network_values::hfBoostPositionsHz, targets[hfBoostFreq]);
     controls.hfAttenPosition =
-        nearestPosition(network_values::hfAttenPositionsHz, targets_[hfAttenFreq].load());
+        nearestPosition(network_values::hfAttenPositionsHz, targets[hfAttenFreq]);
+    readControls_ = controls;
     return controls;
 }
 
@@ -165,6 +190,12 @@ void PullteqPa1::process(float *const *io, int numChannels, int numSamples) noex
             continue;
         if (channels == 2 && io[0] != nullptr && io[1] != nullptr) {
             processChannelPair(io[0] + start, io[1] + start, count);
+            continue;
+        }
+        if (numChannels_ == 1 && channels == 1 && io[0] != nullptr) {
+            // Mono: the unused second chain stays at rest in the other lane.
+            std::array<float, controlInterval> silence{};
+            processChannelPair(io[0] + start, silence.data(), count);
             continue;
         }
         for (int channel = 0; channel < channels; ++channel)
@@ -247,39 +278,42 @@ void PullteqPa1::processChannel(ChannelChain &chain, float *samples, int numSamp
     }
 }
 
-// Same stages and arithmetic per channel as processChannel (bit-identical output); the two
-// channels' solves run side by side because they do not depend on each other.
+// Same stages and arithmetic per channel as processChannel (bit-identical output), both channels
+// side by side and one stage at a time. numSamples <= controlInterval. If anything is not finite,
+// nothing was kept and processChannel repeats the run with its per-sample checks.
 void PullteqPa1::processChannelPair(float *left, float *right, int numSamples) noexcept {
+    using analog::math::DoublePair;
     ChannelChain &leftChain = chains_[0];
     ChannelChain &rightChain = chains_[1];
-    const double loadGain =
-        config_.ampVariant == AmpVariant::StaticLoop ? amp_values::outputLoadGain : 1.0;
-    const TubeFeedbackAmp::PairConstants ampConstants =
-        TubeFeedbackAmp::pairConstants(leftChain.amp, rightChain.amp);
+    DoublePair volts[controlInterval];
+    bool silent = true;
     for (int i = 0; i < numSamples; ++i) {
-        const double leftInput = finiteOrZero(left[i]);
-        const double rightInput = finiteOrZero(right[i]);
-        double leftNetwork = 0.0;
-        double rightNetwork = 0.0;
-        network_.processSamplePair(leftChain.network, rightChain.network, leftInput, rightInput,
-                                   leftNetwork, rightNetwork);
-        double leftOutput = leftNetwork;
-        double rightOutput = rightNetwork;
-        if (std::isfinite(leftNetwork) && std::isfinite(rightNetwork)) {
-            TubeFeedbackAmp::processSamplePair(ampConstants, leftChain.amp, rightChain.amp,
-                                               amp_values::interstageStepUp * leftNetwork,
-                                               amp_values::interstageStepUp * rightNetwork,
-                                               leftOutput, rightOutput);
-            leftOutput *= loadGain;
-            rightOutput *= loadGain;
-        } else {
-            if (std::isfinite(leftNetwork))
-                leftOutput = processAfterNetwork(leftChain, leftNetwork);
-            if (std::isfinite(rightNetwork))
-                rightOutput = processAfterNetwork(rightChain, rightNetwork);
-        }
-        left[i] = checkedSample(leftChain, leftOutput);
-        right[i] = checkedSample(rightChain, rightOutput);
+        volts[i] = analog::math::pairOf(finiteOrZero(left[i]), finiteOrZero(right[i]));
+        silent = silent && isZero(volts[i]);
+    }
+
+    NetworkStatePair network = NetworkStatePair::load(leftChain.network, rightChain.network);
+    if (!silent || !network.isAtRest())
+        network_.processPairs(network, volts, numSamples);
+    bool finite = true;
+    const DoublePair stepUp = analog::math::splat(amp_values::interstageStepUp);
+    for (int i = 0; i < numSamples; ++i) {
+        volts[i] = stepUp * volts[i];
+        finite = finite && isFinite(volts[i]);
+    }
+    if (!finite ||
+        !TubeFeedbackAmp::processPairs(leftChain.amp, rightChain.amp, volts, numSamples)) {
+        processChannel(leftChain, left, numSamples);
+        processChannel(rightChain, right, numSamples);
+        return;
+    }
+
+    network.store(leftChain.network, rightChain.network);
+    const DoublePair loadGain = analog::math::splat(amp_values::outputLoadGain);
+    for (int i = 0; i < numSamples; ++i) {
+        const DoublePair output = loadGain * volts[i];
+        left[i] = static_cast<float>(analog::math::leftOf(output));
+        right[i] = static_cast<float>(analog::math::rightOf(output));
     }
 }
 
@@ -320,22 +354,21 @@ int PullteqPa1::getTailSamples() const noexcept {
     constexpr double decayTimeConstants = 13.9;
     const double transformerTailSeconds =
         config_.ampVariant == AmpVariant::StaticLoop
-            ? decayTimeConstants / (2.0 * std::numbers::pi * amp_values::outputLowCornerHz)
+            ? decayTimeConstants / (2.0 * std::numbers::pi * config_.outputLowCornerHz)
             : 0.0;
     return static_cast<int>(
         std::ceil(std::max(networkTailSeconds, transformerTailSeconds) * sampleRate_));
 }
 
-// spec §4 S6: the transformer's magnetizing high-pass is the slowest mode (tau = 66 ms). Its
-// small-signal recursion is q[n] (1 + g) = q[n-1] (1 - g) + g (x[n] + x[n-1]) with
-// g = tan(pi fc / fs) (TubeFeedbackAmp), so a state difference shrinks by
-// p = (1 - g) / (1 + g) per sample; the core's own term only raises the shunt slope and decays
-// faster. The S1-S3 network's modes are covered by its measured ring-down.
+// spec §4 S6: the output's low corner is the slowest mode (tau = 159 ms at 1 Hz). Its state
+// obeys s[n] (1 + g) = s[n-1] (1 - g) + 2 g v[n] with g = tan(pi fc / fs) (TubeFeedbackAmp), so
+// a state difference shrinks by p = (1 - g) / (1 + g) per sample. The flux gain has no state of
+// its own. The S1-S3 network's modes are covered by its measured ring-down.
 int PullteqPa1::getSettleSamples() const noexcept {
     const double networkSamples = std::ceil(networkTailSeconds * sampleRate_);
     double transformerSamples = 0.0;
     if (config_.ampVariant == AmpVariant::StaticLoop) {
-        const double g = std::tan(std::numbers::pi * amp_values::outputLowCornerHz / sampleRate_);
+        const double g = std::tan(std::numbers::pi * config_.outputLowCornerHz / sampleRate_);
         const double nepersPerSample = std::log((1.0 + g) / (1.0 - g));
         transformerSamples = std::ceil(settleDecayNepers / nepersPerSample);
     }

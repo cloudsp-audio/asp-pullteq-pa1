@@ -24,49 +24,44 @@ A passive program equalizer with a tube make-up stage, as a free audio plugin (V
 
 ## Measured next to other plugins
 
-We measured ASP Pullteq P-A1 and three other plugins modelled on the same hardware, all at
-identical settings, and plotted the results. We make no claim about which is best: look at the
-curves and decide for yourself.
+We measured ASP Pullteq P-A1 and other software models of the same kind of EQ at identical settings (48 kHz). Each graph lists the exact settings under its title, so you can check them on your own copy.
 
-Each graph lists the exact control settings under its title, so you can set the same on your own
-copy and check.
+**1. What does a high boost at 10 kHz do?**
 
-**1. Simple: high boost at 10 kHz**
+![High boost at 10 kHz](plugins/devices/pullteq-pa1/manual/images/comparison-1-simple-high-boost.png)
 
-![Four plugins, simple high boost at 10 kHz](plugins/devices/pullteq-pa1/manual/images/comparison-1-simple-high-boost.png)
+**2. What happens when you boost and cut the lows together at 60 Hz?**
 
-**2. Simple: low boost and cut together at 60 Hz**
+![Low boost and cut together at 60 Hz](plugins/devices/pullteq-pa1/manual/images/comparison-2-simple-low-boost-and-cut.png)
 
-![Four plugins, low boost and cut together at 60 Hz](plugins/devices/pullteq-pa1/manual/images/comparison-2-simple-low-boost-and-cut.png)
+**3. What does a big low boost with the most high cut do?**
 
-**3. Strong: big low boost, maximum high cut**
+![Big low boost with the maximum high cut](plugins/devices/pullteq-pa1/manual/images/comparison-3-strong-low-boost-high-cut.png)
 
-![Four plugins, big low boost and maximum high cut](plugins/devices/pullteq-pa1/manual/images/comparison-3-strong-low-boost-high-cut.png)
+**4. What do a big low boost and a big high boost do together?**
 
-**4. Strong: big low boost and big high boost**
+![Big low boost and big high boost](plugins/devices/pullteq-pa1/manual/images/comparison-4-strong-low-and-high-boost.png)
 
-![Four plugins, big low boost and big high boost](plugins/devices/pullteq-pa1/manual/images/comparison-4-strong-low-and-high-boost.png)
+**5. How much distortion does it add as you push the level?**
 
-**5. Distortion against input level, EQ flat**
+![Distortion against input level](plugins/devices/pullteq-pa1/manual/images/comparison-5-distortion.png)
 
-![Distortion of four plugins against input level](plugins/devices/pullteq-pa1/manual/images/comparison-5-distortion.png)
+**6. Which harmonics does it add?**
+
+![Added harmonics at 0 dBFS](plugins/devices/pullteq-pa1/manual/images/comparison-6-harmonics.png)
 
 How to read these honestly:
 
-- These are measurements of plugins only. No real hardware was measured, so the graphs show how
-  the plugins differ from each other, not which one is closest to the hardware.
-- While developing ASP we used the UADx plugin as our reference, so the closeness of those two
-  curves is by design.
-- The Analog Obsession plugin has no high-boost bandwidth control, so it cannot be set exactly
-  the same, and plugins calibrate input level differently, which shifts the distortion curves.
-- Method: 48 kHz, the same control settings on every plugin, frequency response from a quiet
-  impulse (-40 dBFS), distortion from a 100 Hz sine.
-- Dials run from 0 to 10; bandwidth runs from 0 (sharp) to 10 (broad). ASP is shown at 1x and at
-  2x linear-phase oversampling.
+- The other plugins in the graphs are UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. No real hardware was measured, so the graphs show how the plugins differ, not which one is closest to any real unit.
+- While developing ASP we used UADx Pultec EQP-1A as our reference, so those two lying close is by design.
+- UADx Pultec EQP-1A, Relic RF-EQ1-A and Analog Obsession POORTEC are trademarks of their respective owners. They are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
+- Old hardware units also differ from each other.
+- One of the other models has no high-boost bandwidth control, so it cannot be set exactly the same, and plugins set input level differently, which shifts the distortion curves.
+- Dials run from 0 to 10; bandwidth runs from 0 (sharp) to 10 (broad).
 
-Product names in the graphs belong to their owners and are used only to say what was measured.
+Each graph is explained in the [user manual](plugins/devices/pullteq-pa1/manual/manual.md#10-how-it-measures).
 
-Version: 1.0.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manual.md).
+Version: 1.1.0. User manual: [manual.md](plugins/devices/pullteq-pa1/manual/manual.md).
 
 ## Formats and platforms
 

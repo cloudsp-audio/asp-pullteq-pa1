@@ -67,6 +67,7 @@ juce_add_plugin(pullteq_pa1_plugin
     PLUGIN_MANUFACTURER_CODE Clds
     PLUGIN_CODE Pqa1
     FORMATS ${PLUGIN_FORMATS} Standalone
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/icon/icon.png"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE

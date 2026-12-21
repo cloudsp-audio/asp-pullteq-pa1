@@ -1,6 +1,8 @@
-// spec §4 S4 (12AX7 stage, feedback at the cathodes), S5 (12AU7 stage), S6 (S-217-D core and
-// band edges): one closed loop that contains the output transformer.
+// spec §4 S4 (12AX7 stage, feedback at the cathodes), S5 (12AU7 stage): one closed
+// loop; then S6 (S-217-D): low corner, flux gain and top end.
 #include "devices/pullteq-pa1/TubeFeedbackAmp.h"
+
+#include "devices/pullteq-pa1/PairChecks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,12 +26,16 @@ bool isValid(const AmpConfig &config, double sampleRate) noexcept {
     return isPositiveFinite(config.smallSignalGain) && isPositiveFinite(config.fullScaleVolts) &&
            std::isfinite(config.loopDesensitivity) && config.loopDesensitivity > 1.0 &&
            isPositiveFinite(config.tubeCurrentLimitVolts) &&
+           isPositiveFinite(config.tubeNegativeLimitVolts) &&
            isPositiveFinite(config.tubeCurvatureVolts) &&
-           std::isfinite(config.tubeImbalanceVolts) && std::isfinite(config.coreRisePerVolt) &&
-           config.coreRisePerVolt >= 0.0 && std::isfinite(config.coreStandingFluxVolts) &&
-           isPositiveFinite(config.lowCornerHz) && isPositiveFinite(config.highCornerHz) &&
-           isPositiveFinite(config.highMatchHz) && isPositiveFinite(sampleRate) &&
-           config.lowCornerHz * config.loopDesensitivity < highestMatchRatio * sampleRate;
+           std::isfinite(config.tubeImbalanceVolts) && std::isfinite(config.fluxGainPerVolt) &&
+           config.fluxGainPerVolt >= 0.0 && std::isfinite(config.fluxKneeVolts) &&
+           config.fluxKneeVolts >= 0.0 && isPositiveFinite(config.fluxKneeWidthVolts) &&
+           std::isfinite(config.fluxNegativeKneeVolts) && config.fluxNegativeKneeVolts >= 0.0 &&
+           isPositiveFinite(config.fluxNegativeKneeWidthVolts) &&
+           std::isfinite(config.standingFluxVolts) && isPositiveFinite(config.lowCornerHz) &&
+           isPositiveFinite(config.highCornerHz) && isPositiveFinite(config.highMatchHz) &&
+           isPositiveFinite(sampleRate) && config.lowCornerHz < highestMatchRatio * sampleRate;
 }
 
 struct CurvePoint {
@@ -47,15 +53,13 @@ CurvePoint tubeCurve(double drive, double curvature) noexcept {
     return {bounded / root, (1.0 + 0.75 * curvature * squared) / (base * root)};
 }
 
-// M(f) = f / sqrt(1 + k|f|): permeability f / M rises in proportion to |f| at low flux (the
-// Rayleigh region) and more slowly later; M' > 0 everywhere and M is unbounded.
-CurvePoint coreCurve(double flux, double rise) noexcept {
-    const double grown = 1.0 + rise * std::abs(flux);
-    const double root = std::sqrt(grown);
-    return {flux / root, (grown + 1.0) / (2.0 * grown * root)};
-}
-
 } // namespace
+
+TubeFeedbackAmp::TubeSide TubeFeedbackAmp::tubeSide(double limitVolts,
+                                                    double curvatureVolts) noexcept {
+    const double ratio = limitVolts / curvatureVolts;
+    return {limitVolts, 2.0 * ratio * ratio};
+}
 
 void TubeFeedbackAmp::prepare(const AmpConfig &config, AmpVariant variant, double sampleRate) {
     if (!isValid(config, sampleRate))
@@ -67,28 +71,30 @@ void TubeFeedbackAmp::prepare(const AmpConfig &config, AmpVariant variant, doubl
     driveGain_ = config.loopDesensitivity * config.smallSignalGain;
     feedback_ = config.loopDesensitivity - 1.0;
 
-    tubeLimit_ = config.tubeCurrentLimitVolts;
-    const double curvatureRatio = tubeLimit_ / config.tubeCurvatureVolts;
-    tubeCurvature_ = 2.0 * curvatureRatio * curvatureRatio;
+    tubePositive_ = tubeSide(config.tubeCurrentLimitVolts, config.tubeCurvatureVolts);
+    tubeNegative_ = tubeSide(config.tubeNegativeLimitVolts, config.tubeCurvatureVolts);
     // The working point sits off centre by the imbalance; value and slope there are taken out,
     // so the stage has exactly zero output and unit gain at rest.
-    tubeOffset_ = config.tubeImbalanceVolts / tubeLimit_;
-    const CurvePoint rest = tubeCurve(tubeOffset_, tubeCurvature_);
-    tubeOffsetValue_ = rest.value;
+    tubeOffset_ = config.tubeImbalanceVolts;
+    const TubeSide &restSide = tubeOffset_ > 0.0 ? tubePositive_ : tubeNegative_;
+    const CurvePoint rest = tubeCurve(tubeOffset_ / restSide.limit, restSide.curvature);
+    tubeRestVolts_ = restSide.limit * rest.value;
     tubeScale_ = 1.0 / rest.slope;
-    tubeLowVolts_ = tubeLimit_ * tubeScale_ * (-1.0 - tubeOffsetValue_);
-    tubeHighVolts_ = tubeLimit_ * tubeScale_ * (1.0 - tubeOffsetValue_);
+    tubeLowVolts_ = tubeScale_ * (-tubeNegative_.limit - tubeRestVolts_);
+    tubeHighVolts_ = tubeScale_ * (tubePositive_.limit - tubeRestVolts_);
 
-    coreRise_ = config.coreRisePerVolt;
-    coreStandingFlux_ = config.coreStandingFluxVolts;
-    const CurvePoint coreRest = coreCurve(coreStandingFlux_, coreRise_);
-    coreRestCurrent_ = coreRest.value;
-    coreRestScale_ = 1.0 / coreRest.slope;
-    // The closed-loop corner is 1 / loopDesensitivity of the magnetizing corner; prewarping at
-    // the closed-loop corner keeps the small-signal high-pass exact there.
-    fluxStep_ =
-        config.loopDesensitivity * std::tan(std::numbers::pi * config.lowCornerHz / sampleRate);
-    linearGuessGain_ = 1.0 / config.loopDesensitivity;
+    // spec S6 low corner (TPT one-pole) and flux gain.
+    lowCornerStep_ = std::tan(std::numbers::pi * config.lowCornerHz / sampleRate);
+    highPassGain_ = 1.0 / (1.0 + lowCornerStep_);
+    fluxScale_ = amp_values::fluxReferenceHz / config.lowCornerHz;
+    fluxGain_ = config.fluxGainPerVolt;
+    fluxKnee_ = config.fluxKneeVolts;
+    fluxKneeWidthSquared_ = config.fluxKneeWidthVolts * config.fluxKneeWidthVolts;
+    fluxNegativeKnee_ = config.fluxNegativeKneeVolts;
+    fluxNegativeKneeWidthSquared_ =
+        config.fluxNegativeKneeWidthVolts * config.fluxNegativeKneeWidthVolts;
+    standingFlux_ = config.standingFluxVolts;
+    standingFluxSize_ = fluxSize(standingFlux_);
 
     // Prewarped at highMatchHz instead of the corner, because the corner may lie above
     // Nyquist; the analog magnitude is then exact at highMatchHz.
@@ -97,46 +103,41 @@ void TubeFeedbackAmp::prepare(const AmpConfig &config, AmpVariant variant, doubl
         config.highCornerHz / matchHz * std::tan(std::numbers::pi * matchHz / sampleRate);
     lowPassGain_ = integratorGain / (1.0 + integratorGain);
     tolerance_ = relativeTolerance * fullScaleVolts_;
+    LoopState silence = beginLoop(0.0);
+    restsAtZero_ = stepLoop(silence) && silence.output == 0.0;
     reset();
 }
 
 void TubeFeedbackAmp::reset() noexcept {
-    fluxCarry_ = 0.0;
-    magnetizingVolts_ = 0.0;
+    lowCornerState_ = 0.0;
     lowPassState_ = 0.0;
 }
 
 // Tube current in the load against the drive, both in volts at the secondary.
 TubeFeedbackAmp::TubePoint TubeFeedbackAmp::tube(double driveVolts) const noexcept {
-    const CurvePoint point = tubeCurve(driveVolts / tubeLimit_ + tubeOffset_, tubeCurvature_);
-    return {tubeLimit_ * tubeScale_ * (point.value - tubeOffsetValue_), tubeScale_ * point.slope};
+    const double gridVolts = driveVolts + tubeOffset_;
+    const TubeSide &side = gridVolts > 0.0 ? tubePositive_ : tubeNegative_;
+    const CurvePoint point = tubeCurve(gridVolts / side.limit, side.curvature);
+    return {tubeScale_ * (side.limit * point.value - tubeRestVolts_), tubeScale_ * point.slope};
 }
 
 // Newton starts from the answer of the loop with a straight tube curve, held inside what the
-// tubes can deliver, with the magnetizing current of the previous sample (it moves little in one
-// sample). Starting from the previous output instead lets Newton jump back and forth between the
-// two limits when a sample leaves clipping.
+// tubes can deliver. Starting from the previous output instead lets Newton jump back and forth
+// between the two limits when a sample leaves clipping.
 TubeFeedbackAmp::LoopState TubeFeedbackAmp::beginLoop(double inputVolts) const noexcept {
     constexpr double unbounded = 1.0e300;
-    const double driveVolts = driveGain_ * inputVolts;
-    const double linear = (driveVolts - magnetizingVolts_) * linearGuessGain_;
-    const double start =
-        std::clamp(linear, tubeLowVolts_ - magnetizingVolts_, tubeHighVolts_ - magnetizingVolts_);
-    return {driveVolts, fluxCarry_, -unbounded, unbounded, start, magnetizingVolts_};
+    const double start = std::clamp(smallSignalGain_ * inputVolts, tubeLowVolts_, tubeHighVolts_);
+    return {driveGain_ * inputVolts, -unbounded, unbounded, start};
 }
 
-// One Newton step on r(e) = e - tube(drive - feedback e) + core(flux(e)); true once converged.
-// r rises with slope >= 1, so its one root lies within |r| of e on the side r points to: that
+// One Newton step on r(v) = v - tube(drive - feedback v); true once converged.
+// r rises with slope >= 1, so its one root lies within |r| of v on the side r points to: that
 // brackets it from the first step. A step that would leave the bracket is replaced by its middle.
 // At least one step is always taken, so silence decays to zero.
-bool TubeFeedbackAmp::stepLoop(LoopState &loop, int iteration) noexcept {
+bool TubeFeedbackAmp::stepLoop(LoopState &loop) const noexcept {
     const TubePoint tubePoint = tube(loop.driveVolts - feedback_ * loop.output);
-    const double flux = loop.fluxCarry + fluxStep_ * loop.output;
-    const CurvePoint core = coreCurve(coreStandingFlux_ + flux, coreRise_);
-    loop.magnetizingVolts = (core.value - coreRestCurrent_) * coreRestScale_;
-    const double residual = loop.output - tubePoint.volts + loop.magnetizingVolts;
-    const double slope =
-        1.0 + feedback_ * tubePoint.slope + fluxStep_ * core.slope * coreRestScale_;
+    const double residual = loop.output - tubePoint.volts;
+    const double slope = 1.0 + feedback_ * tubePoint.slope;
     if (residual > 0.0) {
         loop.high = loop.output;
         loop.low = std::max(loop.low, loop.output - residual);
@@ -149,20 +150,27 @@ bool TubeFeedbackAmp::stepLoop(LoopState &loop, int iteration) noexcept {
         next = 0.5 * (loop.low + loop.high);
     const double step = next - loop.output;
     loop.output = next;
-    if (std::abs(step) <= tolerance_) {
-        ++iterationHistogram_[static_cast<std::size_t>(iteration)];
-        return true;
-    }
-    return false;
+    return std::abs(step) <= tolerance_;
 }
 
-// Stores the solved sample (trapezoidal flux update) and applies the transformer's top end as a
-// TPT one-pole low-pass.
-double TubeFeedbackAmp::finishLoop(const LoopState &loop) noexcept {
-    const double flux = loop.fluxCarry + fluxStep_ * loop.output;
-    fluxCarry_ = flux + fluxStep_ * loop.output;
-    magnetizingVolts_ = loop.magnetizingVolts;
-    const double rise = lowPassGain_ * (loop.output - lowPassState_);
+// E(u) of the flux gain (AmpValues.h): a smooth |u| that is flat between the knees.
+double TubeFeedbackAmp::fluxSize(double fluxVolts) const noexcept {
+    const double below = fluxVolts - fluxKnee_;
+    const double above = fluxVolts + fluxNegativeKnee_;
+    return 0.5 * (std::sqrt(below * below + fluxKneeWidthSquared_) +
+                  std::sqrt(above * above + fluxNegativeKneeWidthSquared_));
+}
+
+// spec S6 after the loop: low corner, flux gain, then the transformer's top end; both filters are
+// TPT one-poles.
+double TubeFeedbackAmp::finishLoop(double tubeVolts) noexcept {
+    const double highPassed = (tubeVolts - lowCornerState_) * highPassGain_;
+    const double lows = lowCornerState_ + lowCornerStep_ * highPassed;
+    lowCornerState_ = lows + lowCornerStep_ * highPassed;
+    const double gain =
+        1.0 + fluxGain_ * (fluxSize(fluxScale_ * lows + standingFlux_) - standingFluxSize_);
+
+    const double rise = lowPassGain_ * (highPassed * gain - lowPassState_);
     const double output = lowPassState_ + rise;
     lowPassState_ = output + rise;
     return output;
@@ -171,15 +179,14 @@ double TubeFeedbackAmp::finishLoop(const LoopState &loop) noexcept {
 double TubeFeedbackAmp::solveLoop(double inputVolts) noexcept {
     LoopState loop = beginLoop(inputVolts);
     for (int iteration = 1; iteration <= maxIterations; ++iteration)
-        if (stepLoop(loop, iteration))
-            return finishLoop(loop);
+        if (stepLoop(loop))
+            return finishLoop(loop.output);
     ++fallbackCount_;
-    return finishLoop(loop);
+    return finishLoop(loop.output);
 }
 
 double TubeFeedbackAmp::checkedOutput(double output) noexcept {
-    if (std::isfinite(output) && std::isfinite(fluxCarry_) && std::isfinite(magnetizingVolts_) &&
-        std::isfinite(lowPassState_))
+    if (std::isfinite(output) && std::isfinite(lowCornerState_) && std::isfinite(lowPassState_))
         return output;
     reset();
     ++stageResetCount_;
@@ -202,38 +209,35 @@ using analog::math::DoublePair;
 using analog::math::PairMask;
 using analog::math::select;
 
-DoublePair pairOf(double left, double right) noexcept { return analog::math::pairOf(left, right); }
+// Enough independent solves to keep the divider and square root unit busy while each step waits
+// for its own results; more would not fit the CPU's reorder window.
+constexpr int pairsTogether = 4;
 
 } // namespace
 
-// stepLoop for both amplifiers in one register pair. Each lane performs the same IEEE operations
+// stepLoop for two solves in one register pair. Each lane performs the same IEEE operations
 // in the same order as stepLoop (DoublePair.h), so the result is bit-identical; the branches
-// become per-lane selects. Returns the lanes that converged in this step.
-PairMask TubeFeedbackAmp::stepLoopPair(const PairConstants &k, PairLoop &loop) noexcept {
+// become per-lane selects. A converged lane keeps its result.
+void TubeFeedbackAmp::stepLoopPair(const PairConstants &k, PairLoop &loop) noexcept {
     using analog::math::abs;
     using analog::math::sqrt;
     const DoublePair one = analog::math::splat(1.0);
-    const DoublePair x = (loop.driveVolts - k.feedback * loop.output) / k.tubeLimit + k.tubeOffset;
-    const DoublePair bounded = analog::math::clampPair(x, k.lowestDrive, k.highestDrive);
+    const DoublePair gridVolts = loop.driveVolts - k.feedback * loop.output + k.tubeOffset;
+    const PairMask positive = gridVolts > analog::math::splat(0.0);
+    const DoublePair limit = select(positive, k.positiveLimit, k.negativeLimit);
+    const DoublePair curvature = select(positive, k.positiveCurvature, k.negativeCurvature);
+    const DoublePair bounded =
+        analog::math::clampPair(gridVolts / limit, k.lowestDrive, k.highestDrive);
     const DoublePair squared = bounded * bounded;
     const DoublePair fourth = squared * squared;
-    const DoublePair base = one + k.tubeCurvature * squared + fourth * fourth;
+    const DoublePair base = one + curvature * squared + fourth * fourth;
     const DoublePair root = sqrt(sqrt(sqrt(base)));
-    const DoublePair tubeVolts = k.tubeVoltsScale * (bounded / root - k.tubeOffsetValue);
+    const DoublePair tubeVolts = k.tubeScale * (limit * (bounded / root) - k.tubeRestVolts);
     const DoublePair tubeSlope =
-        k.tubeScale * ((one + k.threeQuarterCurvature * squared) / (base * root));
+        k.tubeScale * ((one + k.threeQuarters * curvature * squared) / (base * root));
 
-    const DoublePair flux = loop.fluxCarry + k.fluxStep * loop.output;
-    const DoublePair coreFlux = k.coreStandingFlux + flux;
-    const DoublePair grown = one + k.coreRise * abs(coreFlux);
-    const DoublePair coreRoot = sqrt(grown);
-    const DoublePair coreValue = coreFlux / coreRoot;
-    const DoublePair coreSlope = (grown + one) / (k.two * grown * coreRoot);
-    const DoublePair magnetizing = (coreValue - k.coreRestCurrent) * k.coreRestScale;
-
-    const DoublePair residual = loop.output - tubeVolts + magnetizing;
-    const DoublePair slope =
-        one + k.feedback * tubeSlope + k.fluxStep * coreSlope * k.coreRestScale;
+    const DoublePair residual = loop.output - tubeVolts;
+    const DoublePair slope = one + k.feedback * tubeSlope;
     const PairMask rising = residual > analog::math::splat(0.0);
     const DoublePair overshoot = loop.output - residual;
     const DoublePair high =
@@ -245,94 +249,136 @@ PairMask TubeFeedbackAmp::stepLoopPair(const PairConstants &k, PairLoop &loop) n
     const PairMask converged = abs(next - loop.output) <= k.tolerance;
 
     const PairMask active = loop.active;
-    loop.magnetizingVolts = select(active, magnetizing, loop.magnetizingVolts);
     loop.high = select(active, high, loop.high);
     loop.low = select(active, low, loop.low);
     loop.output = select(active, next, loop.output);
-    const PairMask finished = active & converged;
     loop.active = active & ~converged;
-    return finished;
 }
 
-TubeFeedbackAmp::PairConstants
-TubeFeedbackAmp::pairConstants(const TubeFeedbackAmp &left, const TubeFeedbackAmp &right) noexcept {
-    const auto both = [&](double TubeFeedbackAmp::*member) {
-        return pairOf(left.*member, right.*member);
-    };
+TubeFeedbackAmp::PairConstants TubeFeedbackAmp::pairConstants() const noexcept {
+    using analog::math::splat;
     return PairConstants{
-        .feedback = both(&TubeFeedbackAmp::feedback_),
-        .tubeLimit = both(&TubeFeedbackAmp::tubeLimit_),
-        .tubeOffset = both(&TubeFeedbackAmp::tubeOffset_),
-        .tubeCurvature = both(&TubeFeedbackAmp::tubeCurvature_),
-        .threeQuarterCurvature = pairOf(0.75 * left.tubeCurvature_, 0.75 * right.tubeCurvature_),
-        .tubeVoltsScale =
-            pairOf(left.tubeLimit_ * left.tubeScale_, right.tubeLimit_ * right.tubeScale_),
-        .tubeOffsetValue = both(&TubeFeedbackAmp::tubeOffsetValue_),
-        .tubeScale = both(&TubeFeedbackAmp::tubeScale_),
-        .fluxStep = both(&TubeFeedbackAmp::fluxStep_),
-        .coreStandingFlux = both(&TubeFeedbackAmp::coreStandingFlux_),
-        .coreRise = both(&TubeFeedbackAmp::coreRise_),
-        .coreRestCurrent = both(&TubeFeedbackAmp::coreRestCurrent_),
-        .coreRestScale = both(&TubeFeedbackAmp::coreRestScale_),
-        .tolerance = both(&TubeFeedbackAmp::tolerance_),
-        .lowestDrive = analog::math::splat(-largestCurveDrive),
-        .highestDrive = analog::math::splat(largestCurveDrive),
-        .two = analog::math::splat(2.0),
-        .half = analog::math::splat(0.5),
+        .feedback = splat(feedback_),
+        .positiveLimit = splat(tubePositive_.limit),
+        .negativeLimit = splat(tubeNegative_.limit),
+        .positiveCurvature = splat(tubePositive_.curvature),
+        .negativeCurvature = splat(tubeNegative_.curvature),
+        .tubeOffset = splat(tubeOffset_),
+        .tubeRestVolts = splat(tubeRestVolts_),
+        .tubeScale = splat(tubeScale_),
+        .tolerance = splat(tolerance_),
+        .lowestDrive = splat(-largestCurveDrive),
+        .highestDrive = splat(largestCurveDrive),
+        .half = splat(0.5),
+        .threeQuarters = splat(0.75),
     };
 }
 
-void TubeFeedbackAmp::processSamplePair(TubeFeedbackAmp &left, TubeFeedbackAmp &right,
-                                        double leftInput, double rightInput, double &leftOutput,
-                                        double &rightOutput) noexcept {
-    processSamplePair(pairConstants(left, right), left, right, leftInput, rightInput, leftOutput,
-                      rightOutput);
+// The tube loop has no memory, so neighbouring samples are solved together. Every lane takes
+// exactly the steps solveLoop would; a converged one waits.
+int TubeFeedbackAmp::solveLoops(DoublePair *volts, int pairs) const noexcept {
+    using analog::math::splat;
+    constexpr double unbounded = 1.0e300;
+    const PairConstants constants = pairConstants();
+    const DoublePair smallSignalGain = splat(smallSignalGain_);
+    const DoublePair driveGain = splat(driveGain_);
+    const DoublePair lowest = splat(tubeLowVolts_);
+    const DoublePair highest = splat(tubeHighVolts_);
+    int unfinished = 0;
+    for (int first = 0; first < pairs; first += pairsTogether) {
+        const int count = std::min(pairsTogether, pairs - first);
+        PairLoop loops[pairsTogether];
+        for (int i = 0; i < count; ++i) {
+            const DoublePair input = volts[first + i];
+            loops[i] = {driveGain * input, splat(-unbounded), splat(unbounded),
+                        analog::math::clampPair(smallSignalGain * input, lowest, highest),
+                        analog::math::maskOf(3)};
+        }
+        int active = 1;
+        for (int iteration = 1; iteration <= maxIterations && active != 0; ++iteration) {
+            active = 0;
+            for (int i = 0; i < count; ++i) {
+                stepLoopPair(constants, loops[i]);
+                active |= analog::math::bitsOf(loops[i].active);
+            }
+        }
+        for (int i = 0; i < count; ++i) {
+            volts[first + i] = loops[i].output;
+            const int lanes = analog::math::bitsOf(loops[i].active);
+            unfinished += (lanes & 1) + (lanes >> 1);
+        }
+    }
+    return unfinished;
 }
 
-// Lockstep: each amplifier runs exactly the steps solveLoop would; a converged one waits.
-void TubeFeedbackAmp::processSamplePair(const PairConstants &constants, TubeFeedbackAmp &left,
-                                        TubeFeedbackAmp &right, double leftInput, double rightInput,
-                                        double &leftOutput, double &rightOutput) noexcept {
-    if (left.variant_ != AmpVariant::StaticLoop || right.variant_ != AmpVariant::StaticLoop ||
-        !std::isfinite(leftInput) || !std::isfinite(rightInput)) {
-        leftOutput = left.processSample(leftInput);
-        rightOutput = right.processSample(rightInput);
-        return;
+DoublePair TubeFeedbackAmp::fluxSizePair(DoublePair fluxVolts) const noexcept {
+    using analog::math::splat;
+    using analog::math::sqrt;
+    const DoublePair below = fluxVolts - splat(fluxKnee_);
+    const DoublePair above = fluxVolts + splat(fluxNegativeKnee_);
+    return splat(0.5) * (sqrt(below * below + splat(fluxKneeWidthSquared_)) +
+                         sqrt(above * above + splat(fluxNegativeKneeWidthSquared_)));
+}
+
+bool TubeFeedbackAmp::processPairs(TubeFeedbackAmp &left, TubeFeedbackAmp &right,
+                                   DoublePair *samples, int count) noexcept {
+    using analog::math::leftOf;
+    using analog::math::pairOf;
+    using analog::math::rightOf;
+    using analog::math::splat;
+    const TubeFeedbackAmp &k = left;
+    if (k.variant_ != AmpVariant::StaticLoop)
+        return false;
+
+    bool silent = k.restsAtZero_;
+    for (int i = 0; i < count && silent; ++i)
+        silent = isZero(samples[i]);
+    DoublePair lowCornerState = pairOf(left.lowCornerState_, right.lowCornerState_);
+    DoublePair lowPassState = pairOf(left.lowPassState_, right.lowPassState_);
+    if (silent && isZero(lowCornerState) && isZero(lowPassState)) {
+        std::fill_n(samples, count, splat(0.0));
+        return true;
     }
-    LoopState leftLoop = left.beginLoop(leftInput * left.fullScaleVolts_);
-    LoopState rightLoop = right.beginLoop(rightInput * right.fullScaleVolts_);
-    PairLoop loop{.driveVolts = pairOf(leftLoop.driveVolts, rightLoop.driveVolts),
-                  .fluxCarry = pairOf(leftLoop.fluxCarry, rightLoop.fluxCarry),
-                  .low = pairOf(leftLoop.low, rightLoop.low),
-                  .high = pairOf(leftLoop.high, rightLoop.high),
-                  .output = pairOf(leftLoop.output, rightLoop.output),
-                  .magnetizingVolts = pairOf(leftLoop.magnetizingVolts, rightLoop.magnetizingVolts),
-                  .active = analog::math::maskOf(3)};
-    bool leftDone = false;
-    bool rightDone = false;
-    for (int iteration = 1; iteration <= maxIterations && !(leftDone && rightDone); ++iteration) {
-        const int finished = analog::math::bitsOf(stepLoopPair(constants, loop));
-        if ((finished & 1) != 0) {
-            leftDone = true;
-            ++left.iterationHistogram_[static_cast<std::size_t>(iteration)];
-        }
-        if ((finished & 2) != 0) {
-            rightDone = true;
-            ++right.iterationHistogram_[static_cast<std::size_t>(iteration)];
-        }
+
+    DoublePair volts[maxRunSamples];
+    const DoublePair fullScaleVolts = splat(k.fullScaleVolts_);
+    for (int i = 0; i < count; ++i)
+        volts[i] = samples[i] * fullScaleVolts;
+    const int unfinished = silent ? 0 : k.solveLoops(volts, count);
+
+    // finishLoop, same operations in the same order.
+    const DoublePair highPassGain = splat(k.highPassGain_);
+    const DoublePair lowCornerStep = splat(k.lowCornerStep_);
+    const DoublePair fluxGain = splat(k.fluxGain_);
+    const DoublePair fluxScale = splat(k.fluxScale_);
+    const DoublePair standingFlux = splat(k.standingFlux_);
+    const DoublePair standingFluxSize = splat(k.standingFluxSize_);
+    const DoublePair lowPassGain = splat(k.lowPassGain_);
+    bool finite = true;
+    for (int i = 0; i < count; ++i) {
+        const DoublePair highPassed = (volts[i] - lowCornerState) * highPassGain;
+        const DoublePair lows = lowCornerState + lowCornerStep * highPassed;
+        lowCornerState = lows + lowCornerStep * highPassed;
+        const DoublePair gain =
+            splat(1.0) +
+            fluxGain * (k.fluxSizePair(fluxScale * lows + standingFlux) - standingFluxSize);
+        const DoublePair rise = lowPassGain * (highPassed * gain - lowPassState);
+        const DoublePair output = lowPassState + rise;
+        lowPassState = output + rise;
+        volts[i] = output / fullScaleVolts;
+        finite = finite && isFinite(volts[i]);
     }
-    leftLoop.low = analog::math::leftOf(loop.low);
-    leftLoop.high = analog::math::leftOf(loop.high);
-    leftLoop.output = analog::math::leftOf(loop.output);
-    leftLoop.magnetizingVolts = analog::math::leftOf(loop.magnetizingVolts);
-    rightLoop.low = analog::math::rightOf(loop.low);
-    rightLoop.high = analog::math::rightOf(loop.high);
-    rightLoop.output = analog::math::rightOf(loop.output);
-    rightLoop.magnetizingVolts = analog::math::rightOf(loop.magnetizingVolts);
-    left.fallbackCount_ += leftDone ? 0u : 1u;
-    right.fallbackCount_ += rightDone ? 0u : 1u;
-    leftOutput = left.checkedOutput(left.finishLoop(leftLoop) / left.fullScaleVolts_);
-    rightOutput = right.checkedOutput(right.finishLoop(rightLoop) / right.fullScaleVolts_);
+    // A state that stops being finite stays so; checking the last one covers the run.
+    if (!finite || !isFinite(lowCornerState) || !isFinite(lowPassState))
+        return false;
+
+    std::copy_n(volts, count, samples);
+    left.lowCornerState_ = leftOf(lowCornerState);
+    right.lowCornerState_ = rightOf(lowCornerState);
+    left.lowPassState_ = leftOf(lowPassState);
+    right.lowPassState_ = rightOf(lowPassState);
+    left.fallbackCount_ += static_cast<std::uint64_t>(unfinished);
+    return true;
 }
 
 } // namespace analog::pullteq_pa1

@@ -20,53 +20,56 @@ inline constexpr double primaryHenries = 38.1;
 // S6, DERIVED: where the magnetizing current equals the load current (50.1 Hz).
 inline constexpr double magnetizingCornerHz =
     plateLoadOhms / (2.0 * std::numbers::pi * primaryHenries);
-// S6, DERIVED in the spec: closed-loop LF corner "29 Hz / 12 = 2.4 Hz"; it gives -0.24 dB at
-// 10 Hz against MEA-1's -0.2 to -0.3 dB.
-inline constexpr double outputLowCornerHz = 2.4;
-// S4-S6, DERIVED: how much the closed loop reduces anything the core or the 12AU7 stage adds,
-// (1 + loop gain) x (1 + plate load / plate resistance). The two corners above fix it at 20.9,
-// which is the spec's 21 dB of feedback (factor 12) with 16 kohm of 12AU7 plate resistance,
-// plate to plate.
-inline constexpr double loopDesensitivity = magnetizingCornerHz / outputLowCornerHz;
+// S6, FITTED to the secondary reference (lab report 2026-12-19): small-signal low corner of the
+// amplifier. The spec derives 2.4 Hz ("29 Hz / 12").
+inline constexpr double outputLowCornerHz = 1.0;
+// S4-S6, DERIVED: how much the closed loop reduces anything the 12AU7 stage adds,
+// (1 + loop gain) x (1 + plate load / plate resistance): magnetizingCornerHz over the spec's
+// 2.4 Hz. It is the spec's 21 dB of feedback (factor 12) with 16 kohm of 12AU7 plate resistance,
+// plate to plate. Independent of outputLowCornerHz.
+inline constexpr double loopDesensitivity = 20.886;
 
 // S5, DERIVED from the schematic (40 V across each 4700 ohm cathode resistor): the 12AU7 pair
 // idles at 8.5 mA per triode, and in class A that is the largest plate-to-plate signal current.
 inline constexpr double outputStageIdleAmps = 0.0085;
-// S5/S6, ASSUMED: owner's choice on 2026-11-28. 72 V keeps the original plugin's headroom
-// (-1 dB at about +19 dBFS input, flat settings, 1 kHz). The hardware-derived value is 22.8 V
-// peak (8.5 mA x 12 kohm, about +26.4 dBu at the secondary):
+// S5/S6, FITTED to the secondary reference (2026-12-20): the largest positive and
+// negative tube output. They differ because the reference clips unevenly; the DC this makes moves
+// the transformer flux, which gives the even harmonics and the extra level of overloaded bass.
+// The hardware-derived value is 22.8 V peak
+// (8.5 mA x 12 kohm, about +26.4 dBu at the secondary):
 // outputStageIdleAmps * plateLoadOhms * outputTransformerRatio. Not a measured clip point.
 // The manual rates "+21 dBm maximum peak output".
-inline constexpr double tubeCurrentLimitVolts = 72.0;
+inline constexpr double tubeCurrentLimitVolts = 107.68978455096686;
+inline constexpr double tubeNegativeLimitVolts = 120.03023742043813;
 
-// S4/S5, FIT: curvature of the tube stage below its limit, as the voltage scale of its cubic
-// term. Set so the 3rd harmonic of a 1 kHz sine at 0 dBFS matches reference plugin A (-70.6 dBc).
-// THD at +10 dBm stays far below the manual's 0.15 %.
-inline constexpr double tubeCurvatureVolts = 30.5;
-// S4/S5, FIT: push-pull imbalance (tube and part mismatch, Q5.3) as an offset of the working
-// point. Set to reference plugin A's 2nd harmonic of a 1 kHz sine at 0 dBFS (-78.6 dBc).
-inline constexpr double tubeImbalanceVolts = 0.59;
+// S4/S5, FITTED together with the limits and the flux gain: curvature of the tube stage below its
+// limits, as the voltage scale of its cubic term. THD at +10 dBm stays far below the manual's
+// 0.15 %.
+inline constexpr double tubeCurvatureVolts = 32.12630904014311;
+// S4/S5, FITTED in the same way: push-pull imbalance (tube and part mismatch, Q5.3) as an offset
+// of the working point; sets the 2nd harmonic at low level.
+inline constexpr double tubeImbalanceVolts = 0.8490450874229342;
 
-// S6 core (Version 3). Law: below saturation the permeability of a laminated nickel core rises
-// with the flux (MFR-6 p3: THD in percent falls with level), in proportion to the flux at low
-// level (Rayleigh region, standard magnetics; ASSUMED to hold for this core), so the
-// magnetizing current falls behind the flux: M(f) = f / sqrt(1 + k|f|). Taken around a standing
-// flux q0, distortion falls 1 dB (2nd) and 2 dB (3rd) per dB of level while the signal flux is
-// below q0; above it the law's kink at zero total flux gives the slowly falling series of high
-// orders [MFR-6 p5]. The high-flux growth (square root) is ASSUMED.
-// FIT: k per volt of scaled flux, set to reference plugin A's 3rd harmonic of a 50 Hz sine at
-// 0 dBFS (-58.7 dBc).
-inline constexpr double coreRisePerVolt = 0.022;
-// FIT: standing flux q0 from unequal plate currents (research 4.2, DC imbalance), in volts of
-// scaled flux (the magnetizing current at q0 is q0 / plateLoadOhms / outputTransformerRatio, so
-// 1 V is 0.37 mA of imbalance); set to reference plugin A's 2nd harmonic of the same sine
-// (-57.6 dBc).
-inline constexpr double coreStandingFluxVolts = 3.4;
+// S6 flux gain, all FITTED to the secondary reference (2026-12-20); not
+// values of real parts. The gain rises with the size of the transformer flux:
+//   gain = 1 + c (E(q + q0) - E(q0)),
+//   E(u) = (sqrt((u - k)^2 + w^2) + sqrt((u + kn)^2 + wn^2)) / 2
+// nearly flat between the knees -kn and k, a straight line beyond them; the two knees differ
+// because the reference's 4th to 7th harmonics of bass need it (2026-12-20). Flux falls as 1 /
+// frequency, so the harmonics it adds belong to the bass. Flux is in volts: equal to the signal at
+// fluxReferenceHz.
+inline constexpr double fluxReferenceHz = magnetizingCornerHz;
+inline constexpr double fluxGainPerVolt = 0.0015032387833360992;         // c
+inline constexpr double fluxKneeVolts = 7.7448609551281535;              // k
+inline constexpr double fluxKneeWidthVolts = 4.765463860945207;          // w
+inline constexpr double fluxNegativeKneeVolts = 6.982959884672624;       // kn
+inline constexpr double fluxNegativeKneeWidthVolts = 2.2239327555321777; // wn
+inline constexpr double standingFluxVolts = 2.2431570570805848; // q0, gives the even harmonics
 
-// S6, FIT: one-pole HF roll-off chosen so the flat device (lf_freq 100 cps) reads -0.4 dB at
-// 20 kHz against 1 kHz, as the original does [MEA-1]. MFR-6's replacement is flatter (0.5 dB to
-// 40 kHz); the original's leakage and winding capacitance are open (Q6.1).
-inline constexpr double outputHighCornerHz = 64000.0;
+// S6, FITTED to the secondary reference together with the network (NetworkValues.h): one-pole HF
+// roll-off. The original reads -0.4 dB at 20 kHz against 1 kHz [MEA-1]; its leakage and winding
+// capacitance are open (Q6.1).
+inline constexpr double outputHighCornerHz = 99029.57098238084;
 inline constexpr double outputHighMatchHz = 20000.0;
 
 // S6 output loading. The 0 dB overall gain is rated into a 600 ohm load (schematic SCH-1 note,
@@ -82,5 +85,8 @@ inline constexpr double bridgingLoadOhms = 10000.0;
 inline constexpr double outputLoadGain =
     (bridgingLoadOhms / (bridgingLoadOhms + outputSourceOhms)) /
     (ratedLoadOhms / (ratedLoadOhms + outputSourceOhms));
+
+// FITTED to the secondary reference (2026-12-20): +0.075 dB on the flat level.
+inline constexpr double flatLevelTrim = 1.008695513749182;
 
 } // namespace analog::pullteq_pa1::amp_values

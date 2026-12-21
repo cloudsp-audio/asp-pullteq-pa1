@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 
 #include "AnimationState.h"
+#include "FactoryPresetHistory.h"
 #include "FactoryPresets.h"
 #include "GpuAccelerationState.h"
 #include "PullteqEditor.h"
@@ -125,6 +126,7 @@ analog::presets::PresetConfig createPresetConfig() {
                                 analog::abcompare::AbCompare::comparisonKey};
     config.stateDefaults = {{trimLinkKey, defaultTrimLink}};
     config.embedded = &analog::pullteq_pa1::shell::factoryPresetFiles;
+    config.factoryHistory.assign(std::begin(analog::presets::factoryPresetHistory), std::end(analog::presets::factoryPresetHistory));
     return config;
 }
 
@@ -518,7 +520,8 @@ juce::AudioProcessorEditor *PullteqPa1Processor::createEditor() {
     const auto provider = [this] {
         const auto status = oversamplingStatus().read();
         OversamplingDiagnosticsView view;
-        view.realtimeLatencySamples = device_.latencyFor({realtimeFactor(), realtimePhase()});
+        view.realtimeLatencySamples =
+            prepared_.load() ? device_.exactLatencyFor({realtimeFactor(), realtimePhase()}) : -1.0;
         view.offlinePassRunning = status.offlinePassRunning;
         view.lastOfflinePassSeconds = status.lastOfflinePassSeconds;
         view.lastOfflinePassFactor = static_cast<int>(status.lastOfflinePassFactor);

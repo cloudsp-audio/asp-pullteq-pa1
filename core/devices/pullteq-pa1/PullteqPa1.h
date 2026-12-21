@@ -21,7 +21,7 @@ class PullteqPa1 final : public analog::DeviceProcessor {
     // Config is fixed per instance. Throws std::invalid_argument if it is out of range.
     explicit PullteqPa1(const PullteqConfig &config = {});
 
-    // sampleRate 44100..3072000 (up to 16x oversampling at 192 kHz; plan
+    // sampleRate 44100..12288000 (up to 16x oversampling at 768 kHz; plan
     // shared-online-offline-oversampling T11), maxBlockSize >= 1, numChannels 1..2.
     // Every stage is valid across that range: the network is double-precision nodal
     // analysis on physical branch states, the amplifier block is prewarped trapezoidal in
@@ -59,7 +59,6 @@ class PullteqPa1 final : public analog::DeviceProcessor {
     // Crossfades up to numSamples while a selector fade runs; returns the samples it used.
     int processFading(float *const *io, int numChannels, int offset, int numSamples) noexcept;
     void processChannel(ChannelChain &chain, float *samples, int numSamples) noexcept;
-    // Both channels, sample by sample, with the amplifier solves side by side.
     void processChannelPair(float *left, float *right, int numSamples) noexcept;
     [[nodiscard]] double processAfterNetwork(ChannelChain &chain, double networkVolts) noexcept;
     [[nodiscard]] float checkedSample(ChannelChain &chain, double outputVolts) noexcept;
@@ -71,6 +70,10 @@ class PullteqPa1 final : public analog::DeviceProcessor {
     std::array<ChannelChain, maxChannels> chains_{};
     std::array<std::atomic<double>, parameterCount> targets_;
     std::array<double, dialCount> smoothedDials_{};
+    // The last readControls result and the targets it came from; reused while nothing moves.
+    std::array<double, parameterCount> readTargets_{};
+    NetworkControls readControls_;
+    bool dialsSettled_ = false;
     NetworkControls appliedControls_;
     NetworkControls fadingControls_;
     int fadeLength_ = 1;

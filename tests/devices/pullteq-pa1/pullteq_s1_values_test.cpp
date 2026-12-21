@@ -18,9 +18,11 @@ namespace {
 // makeInputSource: the 0 ohm case fixes the ratio, the 600 ohm case fixes the termination.
 constexpr double kSpecTerminationOhms = 620.0;
 constexpr double kSpecTurnsRatio = 1.0;
-// User decision A3 / Q1.3, 2026-11-12: default generator impedance 0 ohm; 600 ohm stays a
-// code-level setting.
-constexpr double kDecidedDefaultGeneratorOhms = 0.0;
+// Default generator resistance solved from the reference plugin's measured curves:
+// "defaultGeneratorOhms" in design-next-values.json, lab report 2026-12-19 (joint fit). The source
+// value is that resistance in parallel with the 620 ohm termination.
+constexpr double kSolvedSourceOhms = 7.5823243346255005;
+constexpr double kDefaultGeneratorOhms = 7.676200858115766;
 // Set by dsp-tester; see s1_source_branch.
 constexpr double kRelativeTolerance = 1e-12;
 
@@ -38,7 +40,8 @@ double specSeriesOhms(double generatorOhms) {
 
 static_assert(noexcept(makeInputSource(PullteqConfig{})));
 
-TEST_CASE("pullteq_s1_values: 600 ohm generator matches the spec hand check", "[pullteq_s1_values]") {
+TEST_CASE("pullteq_s1_values: 600 ohm generator matches the spec hand check",
+          "[pullteq_s1_values]") {
     const auto source = makeInputSource(PullteqConfig{.generatorOhms = 600.0});
     CHECK_THAT(source.seriesOhms, WithinRel(specSeriesOhms(600.0), kRelativeTolerance));
     CHECK_THAT(source.emfGain, WithinRel(specEmfGain(600.0), kRelativeTolerance));
@@ -55,11 +58,12 @@ TEST_CASE("pullteq_s1_values: 0 ohm generator is an ideal unity source", "[pullt
     CHECK_THAT(source.emfGain, WithinRel(1.0, kRelativeTolerance));
 }
 
-TEST_CASE("pullteq_s1_values: default config is the A3 decision", "[pullteq_s1_values]") {
-    CHECK(PullteqConfig{}.generatorOhms == kDecidedDefaultGeneratorOhms);
+TEST_CASE("pullteq_s1_values: default config is the solved source resistance",
+          "[pullteq_s1_values]") {
+    CHECK(PullteqConfig{}.generatorOhms == kDefaultGeneratorOhms);
     const auto source = makeInputSource(PullteqConfig{});
-    CHECK(source.seriesOhms == 0.0);
-    CHECK_THAT(source.emfGain, WithinRel(1.0, kRelativeTolerance));
+    CHECK_THAT(source.seriesOhms, WithinRel(kSolvedSourceOhms, kRelativeTolerance));
+    CHECK_THAT(source.emfGain, WithinRel(specEmfGain(kDefaultGeneratorOhms), kRelativeTolerance));
 }
 
 TEST_CASE("pullteq_s1_values: generator range follows the closed form", "[pullteq_s1_values]") {

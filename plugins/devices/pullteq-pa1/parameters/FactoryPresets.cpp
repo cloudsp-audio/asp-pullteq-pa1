@@ -44,6 +44,23 @@ const char *const programOrder[] = {
     "Tone/Simple Air.aspreset",
     "Tone/Bright Lift.aspreset",
     "Tone/Sample Cleaner.aspreset",
+    "Bass/Bass Low Pair.aspreset",
+    "Bus/Master Gloss.aspreset",
+    "Bus/Mix Weight and Sheen.aspreset",
+    "Drums/Drum Room Crunch.aspreset",
+    "Drums/Hat Thin Bright.aspreset",
+    "Drums/Kick Deep.aspreset",
+    "Drums/Kick Low Pair.aspreset",
+    "Drums/Snare Wide Crack.aspreset",
+    "Drums/Tom Body.aspreset",
+    "Guitar/Distorted Gtr Focus.aspreset",
+    "Guitar/Guitar Solo Lift.aspreset",
+    "Keys/Upright Piano.aspreset",
+    "Tone/Amps Only.aspreset",
+    "Tone/Low-End Trick.aspreset",
+    "Vocals/Vocal Air Blend.aspreset",
+    "Vocals/Vocal Trim and Air.aspreset",
+    "Vocals/Vocal Warmth.aspreset",
 };
 
 juce::MemoryBlock resourceNamed(const juce::String &fileName) {

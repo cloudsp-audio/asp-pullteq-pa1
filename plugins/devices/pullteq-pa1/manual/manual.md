@@ -31,6 +31,22 @@ You do not need to know the original hardware to use it.
 A *program equalizer* is an EQ made for whole instruments, groups and full mixes, not for
 surgical fixes. Its curves are wide and gentle, so it is hard to make things sound harsh with it.
 
+### The original unit and how it is used
+
+The unit that inspired this plugin is a passive program equalizer from the 1950s. "Passive" means
+that the EQ part is made of coils, capacitors and resistors, and a tube amplifier makes up the lost
+level afterwards. It is used on whole mixes, drum buses, bass, vocals and instruments, in three
+ways:
+
+- **Low boost and cut together**, to make a firm, deep low end without boom.
+- **High boost for air**, to open up a dull sound without making it harsh.
+- **A gentle high cut**, to soften a bright source.
+
+Small settings already change the sound a lot. Engineers often keep the dials below 5.
+
+ASP Pullteq P-A1 is our own software model of this kind of unit. It is not made by, or approved by,
+any hardware maker.
+
 What you get:
 
 - A low shelf that can **boost and cut at the same frequency at the same time**.
@@ -38,6 +54,22 @@ What you get:
 - A tube stage that adds gentle warmth, more when you drive it harder.
 - Input and output trims, a dry/wet Mix, A/B compare and factory presets.
 - Optional oversampling (up to 4x), with separate settings for playback and for rendering.
+
+### Our extra features (the top bar)
+
+The strip above the panel holds tools the original did not have. Each is explained in
+[The top bar](#6-the-top-bar).
+
+| Feature | In one line |
+|---|---|
+| **Presets** | Factory settings sorted by use, plus your own. Load, save and browse them. |
+| **A / B** | Two slots, to compare two settings at once. |
+| **In and Out trims** | Set the level into and out of the plugin, -24 to +24 dB each. In also sets how hard the tube stage is driven. |
+| **Link** | Moves In and Out in opposite directions, so the loudness stays about the same. |
+| **Mix** | Blends the clean and processed sound, 0 to 100 %. |
+| **Power (bypass)** | Switches the plugin off and on without clicks. |
+| **Oversampling** | Runs the plugin at 2x or 4x for cleaner highs, at the cost of CPU. |
+| **Menu** | Window size, graphics options, preset folder, help and About. |
 
 Formats: VST3 and CLAP, for Windows, macOS and Linux. The plugin works on mono and stereo tracks.
 
@@ -452,21 +484,75 @@ compare with the plugin off at equal loudness (use the Out trim).
 
 ## 10. How it measures
 
-We measured ASP Pullteq P-A1 and three other plugins modelled on the same hardware, all at the
-same settings. We make no claim about which is best: look at the curves and decide for yourself.
-The settings are printed under each title, so you can check them on your own copy.
+These graphs come from our own test signals, run through the finished plugin at 48 kHz with every
+trim at 0 dB. They show what the plugin does, so you know what to expect. Each graph answers one
+question, and the text under it says how to read it. The knob settings are printed under each title
+(dial numbers 0 to 10, as on the panel), so you can set the same on your own copy.
 
-![Low boost and cut together at 60 Hz](images/comparison-2-simple-low-boost-and-cut.png)
+UADx Pultec EQP-1A, Relic RF-EQ1-A and Analog Obsession POORTEC are trademarks of their respective
+owners. They are named only to say what was measured; their owners have not endorsed or reviewed
+this plugin.
+
+The graphs also show three other plugins at the same settings, only so you can see how the lines
+compare: UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. We
+make no claim about which is best or closest to any hardware. No hardware was measured. During
+development UADx Pultec EQP-1A 1.2.16 (the dashed green line) was used as a reference, so ASP lying
+close to it is by design.
+
+### What does a high boost at 10 kHz do?
 
 ![High boost at 10 kHz](images/comparison-1-simple-high-boost.png)
 
-- These are measurements of plugins only. No real hardware was measured, so the graphs show how
-  the plugins differ from each other, not which one is closest to the hardware.
-- During development one of the other plugins was used as a reference, so the closeness of those
-  two curves is by design.
+Each line shows how much louder (above 0 dB) or quieter (below 0 dB) each frequency comes out, with
+the High Boost at about 5 on 10 kHz. The hump on the right is the added "air".
+
+### What happens when you boost and cut the lows together at 60 Hz?
+
+![Low boost and cut together at 60 Hz](images/comparison-2-simple-low-boost-and-cut.png)
+
+With Low Atten (5) turned up further than Low Boost (3) at 60 Hz, the cut wins, so the line sits
+about 3 dB lower through the bass. The small High Boost at 4 kHz adds about 2 dB of presence on the
+right.
+
+### What does a big low boost with the most high cut do?
+
+![Big low boost with the maximum high cut](images/comparison-3-strong-low-boost-high-cut.png)
+
+A big Low Boost at 60 Hz with High Atten at full on 5 kHz tilts the whole sound: up to about 16 dB
+more deep bass on the left, and much darker treble on the right.
+
+### What do a big low boost and a big high boost do together?
+
+![Big low boost and big high boost](images/comparison-4-strong-low-and-high-boost.png)
+
+A big Low Boost at 100 Hz and a big High Boost at 3 kHz together lift both ends of the sound: about
++14 dB in the deep bass and about +10 dB near 3 kHz, with a smaller lift of about +5 dB around
+1 kHz.
+
+### How much distortion does it add as you push the level?
+
+![Distortion against input level](images/comparison-5-distortion.png)
+
+The higher a line, the more distortion (THD, in percent) the plugin adds at that input level. This
+is a 100 Hz sine with every EQ control at 0. ASP stays very clean until the level is very high: 0.004 %
+at -20 dBFS in, 0.065 % at 0 dBFS in, and 0.5 % at +10 dBFS in. The dotted blue line marks where
+ASP reaches 1 %, at +14 dBFS. Above that it rises steeply (2.3 % at +20 dBFS, 8.4 % at +24 dBFS).
+Normal music levels sit far below this. The Relic RF-EQ1-A and Analog Obsession POORTEC lines stop at
++12 dBFS, the highest level we measured them at.
+
+### Which harmonics does it add?
+
+![Added harmonics at 0 dBFS](images/comparison-6-harmonics.png)
+
+Each bar shows how loud one added overtone (a harmonic) is compared with the note itself. Closer to
+0 dB is louder. This is a 100 Hz sine at 0 dBFS with every EQ control at 0. For ASP, the 2nd
+harmonic is about 66 dB below the note and the 3rd about 67 dB below. Higher ones are quieter still.
+This is the gentle warmth of the tube stage. Push the In trim up for more.
+
 - Method: 48 kHz, the same settings on every plugin, frequency response measured with a quiet
-  impulse (-40 dBFS).
-- Product names in the graphs belong to their owners and are used only to say what was measured.
+  impulse (-40 dBFS), distortion measured with steady sines from -40 to +24 dBFS.
+- These are measurements of plugins only. They show how the plugins differ from each other, not
+  which one is closest to the hardware.
 
 More graphs are on the project's [GitHub page](https://github.com/cloudsp-audio/asp-pullteq-pa1).
 
