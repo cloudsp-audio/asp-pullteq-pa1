@@ -6,8 +6,9 @@ All notable changes to this project are listed here. Versions follow
 ## [1.1.0] - 2026-12-21
 
 **Sound**
-- The sound was refitted to measurements of UADx Pultec EQP-1A 1.2.16 at the same knob positions. No
-  hardware was measured.
+- The model is still built from the original hardware: its circuit and published measurements of
+  real units. In 1.1.0 we added UADx Pultec EQP-1A 1.2.16 as a main reference beside that hardware data and
+  refitted the sound to it at the same knob positions.
 - Equalizer network refitted: low boost, low cut, high boost, bandwidth and high cut. Of 223 tested
   dial settings, 140 were more than 0.5 dB away from the reference somewhere in the curve in 1.0.0;
   none are now. 40 random settings that were not used for the fit are within 0.34 dB.

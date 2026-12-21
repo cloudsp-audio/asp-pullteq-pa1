@@ -496,7 +496,8 @@ this plugin.
 
 The graphs also show three other plugins at the same settings, only so you can see how the lines
 compare: UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. We
-make no claim about which is best or closest to any hardware. No hardware was measured. During
+make no claim about which is best or closest to any hardware. The graphs show plugins only; our model itself is
+built from the hardware's circuit and published measurements of real units. During
 development UADx Pultec EQP-1A 1.2.16 (the dashed green line) was used as a reference, so ASP lying
 close to it is by design.
 

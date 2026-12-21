@@ -52,7 +52,7 @@ We measured ASP Pullteq P-A1 and other software models of the same kind of EQ at
 
 How to read these honestly:
 
-- The other plugins in the graphs are UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. No real hardware was measured, so the graphs show how the plugins differ, not which one is closest to any real unit.
+- The other plugins in the graphs are UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. The graphs show plugins only, so they show how the plugins differ, not which one is closest to any real unit. Our model itself is built from the hardware's circuit and published measurements of real units, with UADx Pultec EQP-1A 1.2.16 as a main reference beside them.
 - While developing ASP we used UADx Pultec EQP-1A as our reference, so those two lying close is by design.
 - UADx Pultec EQP-1A, Relic RF-EQ1-A and Analog Obsession POORTEC are trademarks of their respective owners. They are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
 - Old hardware units also differ from each other.
