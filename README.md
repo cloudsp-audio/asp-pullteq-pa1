@@ -2,6 +2,8 @@
 
 ![ASP Pullteq P-A1 plugin window](plugins/devices/pullteq-pa1/manual/images/plugin.png)
 
+**[Download](https://cloudsp.gumroad.com/l/pullteq-pa1)** · VST3 and CLAP · Windows, macOS, Linux
+
 A passive program equalizer with a tube make-up stage, as a free audio plugin (VST3 and CLAP).
 **Inspired by the Pultec EQP-1A.**
 
@@ -21,6 +23,17 @@ A passive program equalizer with a tube make-up stage, as a free audio plugin (V
 - A tube stage that adds gentle warmth when you push it.
 - Input and output trims, dry/wet mix, A/B compare and factory presets.
 - Optional oversampling (1x, 2x or 4x), with separate settings for playback and rendering.
+
+## How it was made
+
+- **Published sources first.** We built the hardware spec from what we could find: official
+  material from the original makers, plus articles, measurements, recordings and write-ups shared
+  by audio engineers and enthusiasts.
+- **Then our main software reference.** We fitted the model against UADx Pultec EQP-1A 1.2.16, so expect
+  those two to lie close.
+- **Then side by side.** We measured it next to UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and
+  Analog Obsession POORTEC 1.0.0.
+- We do not claim how close it is to any particular unit. Old units also differ from each other.
 
 ## Measured next to other plugins
 
@@ -52,10 +65,8 @@ We measured ASP Pullteq P-A1 and other software models of the same kind of EQ at
 
 How to read these honestly:
 
-- The other plugins in the graphs are UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. The graphs show plugins only, so they show how the plugins differ, not which one is closest to any real unit. Our model itself is built from the hardware's circuit and published measurements of real units, with UADx Pultec EQP-1A 1.2.16 as a main reference beside them.
-- While developing ASP we used UADx Pultec EQP-1A as our reference, so those two lying close is by design.
+- The other plugins in the graphs are UADx Pultec EQP-1A 1.2.16, Relic RF-EQ1-A 0.4.6 and Analog Obsession POORTEC 1.0.0. The graphs show plugins only, so they show how the plugins differ, not which one is closest to any real unit.
 - UADx Pultec EQP-1A, Relic RF-EQ1-A and Analog Obsession POORTEC are trademarks of their respective owners. They are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
-- Old hardware units also differ from each other.
 - One of the other models has no high-boost bandwidth control, so it cannot be set exactly the same, and plugins set input level differently, which shifts the distortion curves.
 - Dials run from 0 to 10; bandwidth runs from 0 (sharp) to 10 (broad).
 
@@ -91,7 +102,8 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/"ASP Pullteq P-A1.c
 
 A plugin you build yourself on your own Mac does not need this.
 
-## Build from source
+<details>
+<summary><b>Build from source</b> (for developers)</summary>
 
 You need:
 
@@ -174,6 +186,8 @@ Copy them into your plugin folder:
 Or use the script, which runs the same commands: `python scripts/build.py` (add `--tests` for the
 tests).
 
+</details>
+
 ## Contributing
 
 Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
@@ -186,9 +200,8 @@ and its licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Independence and trademarks
 
-ASP Pullteq P-A1 is an independent work by ClouDSP. "Inspired by" means only this: we studied
-publicly available information about how the original hardware works and wrote our own model
-from that research.
+ASP Pullteq P-A1 is an independent work by ClouDSP. "Inspired by" names the hardware we studied. We studied publicly available information about how
+the original hardware works, measured the output of existing software, and wrote our own model.
 
 - It is not made, licensed, sponsored or endorsed by the maker of the original hardware or by any
   other company, and ClouDSP has no connection to them.
